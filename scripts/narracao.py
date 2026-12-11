@@ -69,10 +69,31 @@ def _escrever_srt(eventos, caminho_srt):
             f.write(f"{n}\n{_tempo_srt(inicio)} --> {_tempo_srt(fim)}\n{texto}\n\n")
 
 
-def gerar_narracao(texto, caminho_mp3, caminho_srt, idioma="pt"):
+def inicios_das_falas(palavras, falas):
+    """Segundo em que cada fala começa no áudio, usando o tempo real de cada palavra narrada."""
+    faladas = [w for w in palavras if re.search(r"\w", w[2])]
+    contagens = [len(re.findall(r"\w+", f)) for f in falas]
+    total_texto = sum(contagens) or 1
+    inicios, acumulado = [], 0
+    for c in contagens:
+        if not faladas:
+            inicios.append(0.0)
+        else:
+            i = min(len(faladas) - 1, round(acumulado * len(faladas) / total_texto))
+            inicios.append(faladas[i][0])
+        acumulado += c
+    inicios[0] = 0.0
+    return inicios
+
+
+def gerar_narracao(texto, caminho_mp3, caminho_srt, idioma="pt", falas=None):
+    """Gera áudio + legenda. Com `falas`, devolve o segundo em que cada fala (cena) começa."""
     voz = VOZES[idioma]
     eventos = asyncio.run(_sintetizar(texto, caminho_mp3, voz))
     if not eventos:
         raise RuntimeError("Edge-TTS não devolveu marcações de tempo para a legenda")
     _escrever_srt(eventos, caminho_srt)
     print(f"✅ [{idioma}] Áudio e legenda prontos ({len(eventos)} marcações, voz {voz})")
+    if falas:
+        return inicios_das_falas(_palavras_com_tempo(eventos), falas)
+    return None
