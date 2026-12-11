@@ -34,8 +34,9 @@ def _duracoes(inicios, n, total):
     return duracoes
 
 
-def montar_video(imagens, audio, legenda, aviso_txt, saida, musica=None, inicios=None):
-    """`inicios`: segundo em que cada fala começa; cada imagem entra junto com a sua fala."""
+def montar_video(imagens, audio, legenda, aviso_txt, saida, musica=None, inicios=None, marca=None):
+    """`inicios`: segundo em que cada fala começa; cada imagem entra junto com a sua fala.
+    `marca`: logo do canal (PNG/WebP com transparência), fixa no canto superior direito."""
     total = duracao(audio) + 0.6
     duracoes = _duracoes(inicios, len(imagens), total)
 
@@ -44,8 +45,14 @@ def montar_video(imagens, audio, legenda, aviso_txt, saida, musica=None, inicios
         cmd += ["-i", img]
     i_audio = len(imagens)
     cmd += ["-i", audio]
+    proxima = i_audio + 1
     if musica:
         cmd += ["-stream_loop", "-1", "-i", musica]
+        i_musica = proxima
+        proxima += 1
+    if marca:
+        cmd += ["-loop", "1", "-i", marca]
+        i_marca = proxima
 
     filtros = []
     for i in range(len(imagens)):
@@ -61,10 +68,14 @@ def montar_video(imagens, audio, legenda, aviso_txt, saida, musica=None, inicios
     filtros.append(f"[base]subtitles=filename='{legenda}':force_style='{ESTILO_LEGENDA}'[leg]")
     filtros.append(
         f"[leg]drawtext=fontfile={FONTE}:textfile='{aviso_txt}':fontsize=30:fontcolor=white@0.9:"
-        f"box=1:boxcolor=black@0.45:boxborderw=14:x=(w-text_w)/2:y=120[v]"
+        f"box=1:boxcolor=black@0.45:boxborderw=14:x=(w-text_w)/2:y=120" + ("[av]" if marca else "[v]")
     )
+    if marca:
+        # marca d'água: 220 px de largura, 85% opaca, logo abaixo do aviso, no canto direito
+        filtros.append(f"[{i_marca}:v]format=rgba,scale=220:-1,colorchannelmixer=aa=0.85[mk]")
+        filtros.append("[av][mk]overlay=x=W-w-40:y=215:shortest=1[v]")
     if musica:
-        filtros.append(f"[{i_audio + 1}:a]volume=0.07[m]")
+        filtros.append(f"[{i_musica}:a]volume=0.07[m]")
         filtros.append(f"[{i_audio}:a][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]")
         mapa_audio = "[a]"
     else:
