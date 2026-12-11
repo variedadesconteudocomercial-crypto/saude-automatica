@@ -18,10 +18,26 @@ def duracao(arquivo):
     return float(saida.stdout.strip())
 
 
-def montar_video(imagens, audio, legenda, aviso_txt, saida, musica=None):
+def _duracoes(inicios, n, total):
+    """Quanto tempo cada imagem fica na tela: do começo da sua fala até o começo da próxima."""
+    if not inicios or len(inicios) != n:
+        return [total / n] * n  # sem marcações: divide igual (comportamento antigo)
+    marcas = [0.0] + [min(max(t, 0.0), total) for t in inicios[1:]] + [total]
+    duracoes = [max(marcas[i + 1] - marcas[i], 0.0) for i in range(n)]
+    # nenhuma imagem com menos de 0,8 s: o tempo que falta sai da imagem mais longa
+    for i in range(n):
+        if duracoes[i] < 0.8:
+            maior = max(range(n), key=lambda k: duracoes[k])
+            falta = 0.8 - duracoes[i]
+            duracoes[maior] -= falta
+            duracoes[i] = 0.8
+    return duracoes
+
+
+def montar_video(imagens, audio, legenda, aviso_txt, saida, musica=None, inicios=None):
+    """`inicios`: segundo em que cada fala começa; cada imagem entra junto com a sua fala."""
     total = duracao(audio) + 0.6
-    por_imagem = total / len(imagens)
-    quadros = int(por_imagem * FPS) + 1
+    duracoes = _duracoes(inicios, len(imagens), total)
 
     cmd = ["ffmpeg", "-y", "-loglevel", "error"]
     for img in imagens:
@@ -33,6 +49,8 @@ def montar_video(imagens, audio, legenda, aviso_txt, saida, musica=None):
 
     filtros = []
     for i in range(len(imagens)):
+        por_imagem = duracoes[i]
+        quadros = int(por_imagem * FPS) + 1
         filtros.append(
             f"[{i}:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
             f"zoompan=z='min(zoom+0.0006,1.10)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
