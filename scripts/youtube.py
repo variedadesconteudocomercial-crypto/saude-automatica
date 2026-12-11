@@ -4,6 +4,7 @@
 #        (YT_EN_CLIENT_ID e YT_EN_CLIENT_SECRET podem ficar vazios: aí usa os mesmos do PT)
 import json
 import os
+import re
 
 import requests
 
@@ -20,6 +21,9 @@ def _credenciais(idioma):
     cid = _env(f"{p}CLIENT_ID") or _env("YT_CLIENT_ID")
     segredo = _env(f"{p}CLIENT_SECRET") or _env("YT_CLIENT_SECRET")
     token = _env(f"{p}REFRESH_TOKEN")
+    achado = re.search(r"1//[0-9A-Za-z_\-]+", token)  # aproveita só o token, se o secret tiver texto a mais
+    if achado:
+        token = achado.group(0)
     return cid, segredo, token
 
 
