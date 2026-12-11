@@ -52,7 +52,21 @@ IMAGEM_PROIBIDA = re.compile(
     re.IGNORECASE,
 )
 
-PROMPT = """Você é roteirista de um canal educativo de saúde e bem-estar no YouTube Shorts, em português do Brasil.
+# Animais: o canal fala de saúde HUMANA, então nenhuma foto com bicho
+# (peixe e frango ficam de fora da lista porque aparecem como comida em vídeos de alimentação)
+ANIMAIS = re.compile(
+    r"\b(animals?|pets?|wildlife|zoo|fauna|mammals?|primates?|monkeys?|apes?|gorillas?|chimp\w*|"
+    r"macaques?|baboons?|lemurs?|orangutans?|dogs?|doggy|pupp(y|ies)|canine|cats?|kitt(y|en|ens)|feline|"
+    r"horses?|pon(y|ies)|cows?|cattle|calf|bulls?|pigs?|piglets?|sheep|lambs?|goats?|rabbits?|bunn(y|ies)|"
+    r"mouse|mice|rats?|hamsters?|guinea pig|squirrels?|birds?|parrots?|owls?|eagles?|ducks?|geese|goose|"
+    r"hens?|roosters?|chicks|pigeons?|swans?|penguins?|aquarium|sharks?|dolphins?|whales?|seals?|"
+    r"lions?|tigers?|leopards?|cheetahs?|bears?|pandas?|koalas?|elephants?|giraffes?|zebras?|deer|"
+    r"foxes|fox|wol(f|ves)|kangaroos?|camels?|insects?|bees?|butterfl(y|ies)|spiders?|ants?|"
+    r"snakes?|reptiles?|lizards?|frogs?|turtles?|tortoises?|crocodiles?|beasts?|paws?|fur)\b",
+    re.IGNORECASE,
+)
+
+PROMPT ="""Você é roteirista de um canal educativo de saúde e bem-estar no YouTube Shorts, em português do Brasil.
 
 Tema: {tema}
 Categoria: {categoria}
@@ -86,6 +100,7 @@ REGRAS DAS IMAGENS (obrigatórias, para respeitar as políticas do YouTube):
 - Nada de urina, fezes, vômito, sangue, feridas, cicatrizes, espinhas, manchas na pele, agulhas, seringas, cirurgias ou hospitais.
 - Nada de remédios, comprimidos, suplementos, vacinas, cigarro ou bebida alcoólica.
 - Nada de nudez, roupas íntimas, corpos expostos, pessoas doentes ou cenas tristes e assustadoras.
+- Nada de animais (cachorro, gato, macaco, pássaro, inseto etc.): o canal fala de saúde humana, então mostre pessoas.
 - Mostre o lado positivo e seguro: pessoas comuns, alimentos, água, exercício leve, ambientes do dia a dia.
 
 Responda SOMENTE com um JSON neste formato:
@@ -175,7 +190,7 @@ def problemas(dados, idioma="pt", n_cenas=None):
             erros.append(f"termo proibido: {padrao}")
     if idioma == "pt":
         for termo in dados["busca_imagens"] + [dados["tema_imagem"]]:
-            if not termo or IMAGEM_PROIBIDA.search(termo):
+            if not termo or IMAGEM_PROIBIDA.search(termo) or ANIMAIS.search(termo):
                 erros.append(f"imagem proibida ou vazia: '{termo}'")
     return erros
 
