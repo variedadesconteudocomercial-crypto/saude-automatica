@@ -120,12 +120,15 @@ def main():
         os.makedirs(pasta, exist_ok=True)
         with open(f"{pasta}/roteiro.json", "w", encoding="utf-8") as f:
             json.dump(rot, f, ensure_ascii=False, indent=2)
-        gerar_narracao(rot["narracao"], f"{pasta}/audio.mp3", f"{pasta}/legenda.srt", idioma)
+        inicios = gerar_narracao(rot["narracao"], f"{pasta}/audio.mp3", f"{pasta}/legenda.srt", idioma,
+                                 falas=rot["falas"])
+        for n, (t, fala) in enumerate(zip(inicios, rot["falas"])):
+            print(f"   🎬 [{idioma}] cena {n + 1} em {t:5.1f}s: {fala[:60]}")
         with open(f"{pasta}/aviso.txt", "w", encoding="utf-8") as f:
             f.write(AVISO[idioma])
         videos[idioma] = f"{pasta}/video.mp4"
         montar_video(imagens, f"{pasta}/audio.mp3", f"{pasta}/legenda.srt", f"{pasta}/aviso.txt",
-                     videos[idioma], musica)
+                     videos[idioma], musica, inicios=inicios)
 
     if not publicar_agora:
         print("🧪 Modo teste: vídeos gerados, mas não publicados. Baixe em Actions > Artifacts.")
