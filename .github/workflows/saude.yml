@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       publicar:
-        description: "Publicar no YouTube? (false = só gera o vídeo para você conferir)"
+        description: "Publicar no YouTube? (false = só gera os vídeos para você conferir)"
         type: choice
         options: ["false", "true"]
         default: "false"
@@ -16,6 +16,11 @@ on:
         type: string
         required: false
         default: ""
+      idiomas:
+        description: "Idiomas a gerar"
+        type: choice
+        options: ["pt,en", "pt", "en"]
+        default: "pt,en"
 
 permissions:
   contents: write
@@ -27,7 +32,7 @@ concurrency:
 jobs:
   gerar:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -41,28 +46,39 @@ jobs:
       - name: Instalar dependências
         run: pip install -r requirements.txt
 
-      - name: Gerar (e publicar) o vídeo
+      - name: Gerar (e publicar) os vídeos
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODELO: ${{ vars.GEMINI_MODELO }}
           PEXELS_KEY: ${{ secrets.PEXELS_KEY }}
           PIXABAY_KEY: ${{ secrets.PIXABAY_KEY }}
+          # Canal em português
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          # Canal em inglês (CLIENT_ID/SECRET podem ficar vazios: usa os do PT)
+          YT_EN_CLIENT_ID: ${{ secrets.YT_EN_CLIENT_ID }}
+          YT_EN_CLIENT_SECRET: ${{ secrets.YT_EN_CLIENT_SECRET }}
+          YT_EN_REFRESH_TOKEN: ${{ secrets.YT_EN_REFRESH_TOKEN }}
+          VOZ_TTS: ${{ vars.VOZ_TTS }}
+          VOZ_TTS_EN: ${{ vars.VOZ_TTS_EN }}
+          IDIOMAS: ${{ inputs.idiomas || vars.IDIOMAS || 'pt,en' }}
           PUBLICAR: ${{ github.event_name == 'schedule' && 'true' || inputs.publicar }}
           TEMA_MANUAL: ${{ inputs.tema }}
         run: python scripts/main.py
 
-      - name: Guardar o vídeo para conferir
+      - name: Guardar os vídeos para conferir
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: video-${{ github.run_number }}
           path: |
-            saida/video.mp4
-            saida/roteiro.json
-            saida/legenda.srt
+            saida/pt/video.mp4
+            saida/pt/roteiro.json
+            saida/pt/legenda.srt
+            saida/en/video.mp4
+            saida/en/roteiro.json
+            saida/en/legenda.srt
           retention-days: 7
           if-no-files-found: ignore
 
