@@ -127,8 +127,9 @@ def main():
         with open(f"{pasta}/aviso.txt", "w", encoding="utf-8") as f:
             f.write(AVISO[idioma])
         videos[idioma] = f"{pasta}/video.mp4"
+        marca = next((m for m in glob.glob(f"assets/marca/{idioma}.*")), None)  # logo do canal, se existir
         montar_video(imagens, f"{pasta}/audio.mp3", f"{pasta}/legenda.srt", f"{pasta}/aviso.txt",
-                     videos[idioma], musica, inicios=inicios)
+                     videos[idioma], musica, inicios=inicios, marca=marca)
 
     if not publicar_agora:
         print("🧪 Modo teste: vídeos gerados, mas não publicados. Baixe em Actions > Artifacts.")
