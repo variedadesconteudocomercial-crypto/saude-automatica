@@ -1,28 +1,51 @@
-# youtube.py — envia o vídeo para o canal usando o refresh token (sem bibliotecas do Google)
+# youtube.py — envia o vídeo para o canal certo usando o refresh token (sem bibliotecas do Google)
+#   PT → secrets YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN
+#   EN → secrets YT_EN_CLIENT_ID, YT_EN_CLIENT_SECRET, YT_EN_REFRESH_TOKEN
+#        (YT_EN_CLIENT_ID e YT_EN_CLIENT_SECRET podem ficar vazios: aí usa os mesmos do PT)
 import json
 import os
 
 import requests
 
+PREFIXO = {"pt": "YT_", "en": "YT_EN_"}
+LINGUA = {"pt": "pt-BR", "en": "en-US"}
 
-def _token_de_acesso():
+
+def _env(nome):
+    return (os.getenv(nome) or "").strip()
+
+
+def _credenciais(idioma):
+    p = PREFIXO[idioma]
+    cid = _env(f"{p}CLIENT_ID") or _env("YT_CLIENT_ID")
+    segredo = _env(f"{p}CLIENT_SECRET") or _env("YT_CLIENT_SECRET")
+    token = _env(f"{p}REFRESH_TOKEN")
+    return cid, segredo, token
+
+
+def credenciais_ok(idioma):
+    return all(_credenciais(idioma))
+
+
+def _token_de_acesso(idioma):
+    cid, segredo, refresh = _credenciais(idioma)
     r = requests.post(
         "https://oauth2.googleapis.com/token",
         data={
-            "client_id": os.environ["YT_CLIENT_ID"],
-            "client_secret": os.environ["YT_CLIENT_SECRET"],
-            "refresh_token": os.environ["YT_REFRESH_TOKEN"],
+            "client_id": cid,
+            "client_secret": segredo,
+            "refresh_token": refresh,
             "grant_type": "refresh_token",
         },
         timeout=30,
     )
     if r.status_code != 200:
-        raise RuntimeError(f"Login no YouTube falhou ({r.status_code}): {r.text}")
+        raise RuntimeError(f"Login no YouTube [{idioma}] falhou ({r.status_code}): {r.text}")
     return r.json()["access_token"]
 
 
-def publicar(video, titulo, descricao, tags):
-    token = _token_de_acesso()
+def publicar(video, titulo, descricao, tags, idioma="pt"):
+    token = _token_de_acesso(idioma)
     tamanho = os.path.getsize(video)
     metadados = {
         "snippet": {
@@ -30,11 +53,11 @@ def publicar(video, titulo, descricao, tags):
             "description": descricao[:4900],
             "tags": tags[:15],
             "categoryId": "27",  # Educação
-            "defaultLanguage": "pt-BR",
-            "defaultAudioLanguage": "pt-BR",
+            "defaultLanguage": LINGUA[idioma],
+            "defaultAudioLanguage": LINGUA[idioma],
         },
         "status": {
-            "privacyStatus": os.getenv("PRIVACIDADE") or "public",
+            "privacyStatus": _env("PRIVACIDADE") or "public",
             "selfDeclaredMadeForKids": False,
             "containsSyntheticMedia": False,  # fotos reais + voz narrada, sem pessoas geradas por IA
         },
@@ -51,7 +74,7 @@ def publicar(video, titulo, descricao, tags):
         timeout=60,
     )
     if inicio.status_code != 200:
-        raise RuntimeError(f"YouTube recusou o envio ({inicio.status_code}): {inicio.text}")
+        raise RuntimeError(f"YouTube [{idioma}] recusou o envio ({inicio.status_code}): {inicio.text}")
 
     with open(video, "rb") as f:
         envio = requests.put(
@@ -61,7 +84,7 @@ def publicar(video, titulo, descricao, tags):
             timeout=600,
         )
     if envio.status_code not in (200, 201):
-        raise RuntimeError(f"Falha no upload ({envio.status_code}): {envio.text}")
+        raise RuntimeError(f"Falha no upload [{idioma}] ({envio.status_code}): {envio.text}")
     vid = envio.json()["id"]
-    print(f"✅ Publicado: https://youtube.com/shorts/{vid}")
+    print(f"✅ [{idioma}] Publicado: https://youtube.com/shorts/{vid}")
     return vid
