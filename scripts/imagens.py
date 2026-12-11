@@ -10,7 +10,7 @@ import shutil
 
 import requests
 
-from roteiro import IMAGEM_PROIBIDA
+from roteiro import ANIMAIS, IMAGEM_PROIBIDA
 
 # Palavras que não dizem o que a foto mostra (não contam na nota nem vão para a busca)
 VAZIAS = {
@@ -138,6 +138,8 @@ def _escolher(termo, tema, usadas):
             if url in usadas or url in vistos:
                 continue
             vistos.add(url)
+            if ANIMAIS.search(tags) or IMAGEM_PROIBIDA.search(tags):
+                continue  # foto com animal ou conteúdo proibido: descartada
             n_termo, n_tema = _nota(p_termo, p_tema, tags)
             if n_termo >= minimo:
                 candidatos.append((n_termo * 2 + n_tema, url, tags))
@@ -159,7 +161,7 @@ def baixar_imagens(termos, pasta, tema=""):
         caminho = os.path.join(pasta, f"cena_{n:02d}.jpg")
         achou = None
         tentativas = []
-        if termo and not IMAGEM_PROIBIDA.search(termo):  # trava de segurança: termo proibido nunca é buscado
+        if termo and not IMAGEM_PROIBIDA.search(termo) and not ANIMAIS.search(termo):  # termo proibido nunca é buscado
             tentativas.append(termo)
         if tema:
             tentativas.append(tema)  # plano B: o assunto central do vídeo
