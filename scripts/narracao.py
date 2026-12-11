@@ -5,15 +5,18 @@ import re
 
 import edge_tts
 
-VOZ = os.getenv("VOZ_TTS") or "pt-BR-AntonioNeural"
+VOZES = {
+    "pt": (os.getenv("VOZ_TTS") or "pt-BR-AntonioNeural").strip(),
+    "en": (os.getenv("VOZ_TTS_EN") or "en-US-AndrewNeural").strip(),
+}
 PALAVRAS_POR_BLOCO = 3
 
 
-async def _sintetizar(texto, caminho_mp3):
+async def _sintetizar(texto, caminho_mp3, voz):
     try:
-        com = edge_tts.Communicate(texto, VOZ, rate="+8%", boundary="WordBoundary")
+        com = edge_tts.Communicate(texto, voz, rate="+8%", boundary="WordBoundary")
     except TypeError:  # versões antigas do edge-tts não têm o parâmetro boundary
-        com = edge_tts.Communicate(texto, VOZ, rate="+8%")
+        com = edge_tts.Communicate(texto, voz, rate="+8%")
     eventos = []
     with open(caminho_mp3, "wb") as f:
         async for c in com.stream():
@@ -66,9 +69,10 @@ def _escrever_srt(eventos, caminho_srt):
             f.write(f"{n}\n{_tempo_srt(inicio)} --> {_tempo_srt(fim)}\n{texto}\n\n")
 
 
-def gerar_narracao(texto, caminho_mp3, caminho_srt):
-    eventos = asyncio.run(_sintetizar(texto, caminho_mp3))
+def gerar_narracao(texto, caminho_mp3, caminho_srt, idioma="pt"):
+    voz = VOZES[idioma]
+    eventos = asyncio.run(_sintetizar(texto, caminho_mp3, voz))
     if not eventos:
         raise RuntimeError("Edge-TTS não devolveu marcações de tempo para a legenda")
     _escrever_srt(eventos, caminho_srt)
-    print(f"✅ Áudio e legenda prontos ({len(eventos)} marcações)")
+    print(f"✅ [{idioma}] Áudio e legenda prontos ({len(eventos)} marcações, voz {voz})")
