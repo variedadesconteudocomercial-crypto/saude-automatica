@@ -4,9 +4,9 @@ on:
   # Horários desligados: a produção roda no repositório curiosidades-no-mundo (que tem as chaves do YouTube).
   # Este repositório fica só para testes manuais (Run workflow).
   on:
-  schedule:
-    - cron: "0 12 * * *"   # 09h de Brasília
-    - cron: "0 22 * * *"   # 19h de Brasília
+     schedule:
+       - cron: "0 12 * * *"   # 09h de Brasília
+       - cron: "0 22 * * *"   # 19h de Brasília
   workflow_dispatch:
     inputs:
       publicar:
