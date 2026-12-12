@@ -153,16 +153,43 @@ def _chamar_gemini(prompt):
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.9},
     }
-    for tentativa in range(5):
+    for tentativa in range(6):
         r = requests.post(url, json=corpo, timeout=120)
         if r.status_code in (429, 500, 503):  # limite ou servidor ocupado: espera e tenta de novo
             time.sleep(20 * (tentativa + 1))
             continue
         r.raise_for_status()
-        texto = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-        texto = texto.strip().removeprefix("```json").removeprefix("```").removesuffix("```")
-        return json.loads(texto)
-    raise RuntimeError("Gemini não respondeu depois de 5 tentativas")
+        try:
+            texto = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+        except (KeyError, IndexError, TypeError):  # resposta vazia ou bloqueada: tenta de novo
+            print(f"⚠️ Gemini devolveu resposta sem texto (tentativa {tentativa + 1}); tentando de novo")
+            time.sleep(5)
+            continue
+        dados = _ler_json(texto)
+        if dados is not None:
+            return dados
+        print(f"⚠️ Gemini devolveu JSON inválido (tentativa {tentativa + 1}): {texto[:200]!r}")
+        corpo["generationConfig"]["temperature"] = 0.6  # respostas mais comportadas nas próximas tentativas
+        time.sleep(3)
+    raise RuntimeError("Gemini não respondeu com um JSON válido depois de 6 tentativas")
+
+
+def _ler_json(texto):
+    """Lê o JSON da resposta e conserta os defeitos mais comuns (cerca de código, vírgula sobrando)."""
+    texto = texto.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+    candidatos = [texto]
+    ini, fim = texto.find("{"), texto.rfind("}")
+    if ini != -1 and fim > ini:
+        candidatos.append(texto[ini:fim + 1])
+    for c in candidatos:
+        for t in (c, re.sub(r",\s*([}\]])", r"\1", c)):  # 2ª tentativa: tira vírgula antes de } ou ]
+            try:
+                d = json.loads(t)
+                if isinstance(d, dict):
+                    return d
+            except json.JSONDecodeError:
+                pass
+    return None
 
 
 def _limpar_falas(lista):
