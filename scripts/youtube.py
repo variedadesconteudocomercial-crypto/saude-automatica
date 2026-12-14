@@ -11,6 +11,31 @@ import requests
 PREFIXO = {"pt": "YT_", "en": "YT_EN_"}
 LINGUA = {"pt": "pt-BR", "en": "en-US"}
 
+# Rodapé fixo de cada vídeo: aviso de saúde + chamada para seguir + hashtags
+RODAPE = {
+    "pt": (
+        "⚠️ Conteúdo informativo e educativo. Não substitui consulta, diagnóstico ou tratamento "
+        "com médico ou outro profissional de saúde.\n\n"
+        "Siga o Bioquê para aprender um pouco mais sobre o seu corpo todos os dias."
+    ),
+    "en": (
+        "⚠️ For general information and education only. It does not replace advice, diagnosis or "
+        "treatment from a doctor or other qualified health professional.\n\n"
+        "Follow Bioquê Health to learn a little more about your body every day."
+    ),
+}
+HASHTAGS = {"pt": ["#saúde", "#bemestar", "#shorts"], "en": ["#health", "#wellness", "#shorts"]}
+
+
+def montar_descricao(descricao, idioma):
+    """Descrição do Gemini + rodapé fixo. Não repete hashtags e respeita o limite do YouTube."""
+    corpo = (descricao or "").strip()
+    ja = {h.lower() for h in re.findall(r"#\w+", corpo)}
+    novas = [h for h in HASHTAGS.get(idioma, []) if h.lower() not in ja]
+    rodape = RODAPE.get(idioma, "") + ("\n\n" + " ".join(novas) if novas else "")
+    sobra = 4900 - len(rodape) - 2
+    return (corpo[:max(sobra, 0)].rstrip() + "\n\n" + rodape).strip()
+
 
 def _env(nome):
     return (os.getenv(nome) or "").strip()
@@ -54,7 +79,7 @@ def publicar(video, titulo, descricao, tags, idioma="pt"):
     metadados = {
         "snippet": {
             "title": titulo[:100],
-            "description": descricao[:4900],
+            "description": montar_descricao(descricao, idioma),
             "tags": tags[:15],
             "categoryId": "27",  # Educação
             "defaultLanguage": LINGUA[idioma],
