@@ -5,8 +5,10 @@
 # quaisquer. Por isso cada foto recebe uma NOTA pelas palavras do termo que aparecem nas tags
 # dela (Pixabay) ou na descrição (Pexels), e só entram fotos que mostram mesmo o assunto.
 import os
+import random
 import re
 import shutil
+import subprocess
 
 import requests
 
@@ -160,6 +162,51 @@ def _escolher(termo, tema, usadas):
     return [(url, tags) for _, url, tags in candidatos]
 
 
+# ---------------------------------------------------------------------------------------------
+# BIBLIOTECA PRÓPRIA: assets/imagens/<categoria>/<palavras-em-ingles-separadas-por-hifen>.jpg
+# Ex.: assets/imagens/postura/spine-side-view-posture.jpg. O robô procura aqui ANTES dos bancos online.
+# ---------------------------------------------------------------------------------------------
+# Chance de a cena usar uma ilustração da biblioteca (0 a 1). O resto das cenas usa fotos dos bancos online.
+# Mude pela variável IMG_LOCAL_PROB no workflow, se quiser (1 = só ilustrações, 0 = só fotos).
+PROB_LOCAL = float(os.getenv("IMG_LOCAL_PROB") or 0.6)
+PASTA_LOCAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "imagens")
+EXT = (".jpg", ".jpeg", ".png", ".webp")
+
+
+def _locais(termo, tema, usadas):
+    """Imagens da biblioteca própria cujo NOME bate com o termo da cena (palavras em inglês)."""
+    p_termo, p_tema = _palavras(termo), _palavras(tema)
+    if not p_termo or not os.path.isdir(PASTA_LOCAL):
+        return []
+    minimo = max(1, (len(p_termo) + 1) // 2)
+    achadas = []
+    for raiz, _, arquivos in os.walk(PASTA_LOCAL):
+        for nome in arquivos:
+            if not nome.lower().endswith(EXT):
+                continue
+            caminho = os.path.join(raiz, nome)
+            if caminho in usadas:
+                continue
+            texto = re.sub(r"[^a-z]+", " ", nome.rsplit(".", 1)[0].lower())
+            n_termo, n_tema = _nota(p_termo, p_tema, texto)
+            if n_termo >= minimo:
+                achadas.append((n_termo * 2 + n_tema, random.random(), caminho))
+    achadas.sort(key=lambda a: (-a[0], a[1]))  # melhor nota primeiro; empate sorteia, para variar
+    return [c for _, _, c in achadas]
+
+
+def _preparar_local(origem, destino):
+    """Corta no formato vertical 1080x1920 (centro da imagem), qualquer que seja o tamanho original."""
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", origem,
+           "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920",
+           "-frames:v", "1", "-q:v", "2", destino]
+    try:
+        subprocess.run(cmd, check=True, timeout=60)
+    except (subprocess.SubprocessError, OSError):
+        return False
+    return os.path.exists(destino) and os.path.getsize(destino) > 5_000
+
+
 def baixar_imagens(termos, pasta, tema=""):
     """Devolve uma lista com uma imagem por cena, na ordem (mesmo tamanho de `termos`)."""
     shutil.rmtree(pasta, ignore_errors=True)
@@ -177,6 +224,13 @@ def baixar_imagens(termos, pasta, tema=""):
         if tema:
             tentativas.append(tema)  # plano B: o assunto central do vídeo
         for t in tentativas:
+            for local in (_locais(t, tema, usadas)[:3] if random.random() < PROB_LOCAL else []):  # biblioteca própria
+                if _preparar_local(local, caminho):
+                    usadas.add(local)
+                    achou = (t, "biblioteca própria: " + os.path.basename(local))
+                    break
+            if achou:
+                break
             for url, tags in _escolher(t, tema, usadas)[:4]:
                 if IMAGEM_PROIBIDA.search(tags):
                     continue

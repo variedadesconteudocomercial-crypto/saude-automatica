@@ -1,0 +1,13 @@
+BIBLIOTECA DE IMAGENS DO BIOQUE
+================================
+Pasta: assets/imagens/<categoria>/<palavras-em-ingles-separadas-por-hifen>.jpg
+
+O robo procura aqui antes dos bancos online. Ele compara as palavras da cena
+(em ingles) com as palavras do NOME do arquivo. Quanto mais palavras certas no nome, melhor.
+
+Para adicionar imagens suas:
+  - nome so com letras minusculas, hifens e .jpg (ex.: knee-joint-anatomy-pain.jpg)
+  - use imagens de dominio publico / CC0 ou criadas por voce (nao use imagens do Google/Bing/Freepik)
+  - qualquer tamanho serve: o robo corta no formato vertical 1080x1920 (centro da imagem)
+
+Para usar mais ou menos a biblioteca: variavel IMG_LOCAL_PROB (0 a 1; padrao 0.6).
