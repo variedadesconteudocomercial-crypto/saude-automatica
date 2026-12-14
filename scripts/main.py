@@ -1,5 +1,10 @@
 # main.py — pega o próximo tema, gera o vídeo em PT e EN e publica cada um no seu canal
 # (roda sozinho no GitHub Actions)
+imagens = escolher_do_banco(roteiro_pt, tema)
+print(f"🖼️ Banco próprio: {len(imagens)} imagens")
+if len(imagens) < 4:  # poucas combinaram: completa com Pexels/Pixabay
+    imagens += baixar_imagens(roteiro_pt["busca_imagens"], f"{SAIDA}/imagens", roteiro_pt["tema_imagem"])
+from banco import escolher_do_banco
 import csv
 import glob
 import json
