@@ -12,15 +12,20 @@ import requests
 
 from roteiro import ANIMAIS, IMAGEM_PROIBIDA
 
+# Fotos de gente posando / fundo de estúdio: viram o último recurso (objetos e cenas vêm primeiro)
+PESSOAS = re.compile(
+    r"\b(woman|women|girl|girls|man|men|boy|lady|female|male|model|portrait|face|faces|smiling|smile|"
+    r"businesswoman|businessman|secretary|office worker|beauty|fashion|pose|posing|selfie|"
+    r"scream\w*|shout\w*|angry|sad|crying|stress\w*|isolated|white background|studio)\b",
+    re.I,
+)
+
 # Palavras que não dizem o que a foto mostra (não contam na nota nem vão para a busca)
 VAZIAS = {
     "a", "an", "the", "of", "with", "on", "in", "at", "into", "for", "and", "or", "to", "from", "by",
     "person", "people", "man", "woman", "men", "women", "someone", "young", "adult", "holding",
     "looking", "showing", "having", "being", "his", "her", "their", "close", "up", "closeup", "photo",
 }
-
-# Resultados já pesquisados (evita repetir a mesma busca e gastar o limite das APIs)
-_CACHE = {}
 
 
 def _chave(nome):
@@ -32,14 +37,9 @@ def _palavras(texto):
 
 
 def _bate(palavra, texto_tags):
-    """A palavra aparece como palavra (ou começo de palavra) nas tags/descrição?"""
-    if len(palavra) > 5:
-        padrao = rf"\b{palavra[:5]}"  # 'drinking' → 'drink', 'drinks'
-    else:
-        if len(palavra) > 3 and palavra.endswith("s") and not palavra.endswith("ss"):
-            palavra = palavra[:-1]  # 'lips' → 'lip'
-        padrao = rf"\b{palavra}(?:s|es)?\b"  # 'ear' não bate mais com 'heart'
-    return re.search(padrao, texto_tags) is not None
+    """A palavra (ou sua raiz: 'drinking' → 'drink') aparece nas tags/descrição?"""
+    raiz = palavra[:5] if len(palavra) > 5 else palavra
+    return raiz in texto_tags
 
 
 def _nota(palavras_termo, palavras_tema, texto_tags):
@@ -49,63 +49,65 @@ def _nota(palavras_termo, palavras_tema, texto_tags):
     return termo, tema
 
 
-def _json(banco, busca, url, **kwargs):
-    """GET que devolve o JSON, ou None se a rede ou a resposta falharem."""
-    try:
-        r = requests.get(url, timeout=30, **kwargs)
-        if r.status_code != 200:
-            print(f"   {banco} respondeu {r.status_code} para '{busca}': {r.text[:120]}")
-            return None
-        return r.json()
-    except (requests.RequestException, ValueError) as erro:
-        print(f"   {banco} falhou para '{busca}': {type(erro).__name__}")  # sem a URL, que tem a chave
-        return None
-
-
 def _pexels(busca):
     chave = _chave("PEXELS_KEY")
     if not chave:
         return []
-    dados = _json(
-        "Pexels", busca, "https://api.pexels.com/v1/search",
-        headers={"Authorization": chave},
-        params={"query": busca, "per_page": 30, "orientation": "portrait"},
-    )
-    if dados is None:
-        return None
+    try:
+        r = requests.get(
+            "https://api.pexels.com/v1/search",
+            headers={"Authorization": chave},
+            params={"query": busca, "per_page": 30, "orientation": "portrait"},
+            timeout=30,
+        )
+    except requests.RequestException:
+        return []
+    if r.status_code != 200:
+        print(f"   Pexels respondeu {r.status_code} para '{busca}'")
+        return []
     return [(p["src"]["original"] + "?auto=compress&cs=tinysrgb&h=1920", p.get("alt") or "")
-            for p in dados.get("photos", [])]
+            for p in r.json().get("photos", [])]
 
 
 def _pixabay(busca):
     chave = _chave("PIXABAY_KEY")
     if not chave:
         return []
-    dados = _json(
-        "Pixabay", busca, "https://pixabay.com/api/",
-        params={"key": chave, "q": busca[:100], "image_type": "photo", "orientation": "vertical",
-                "safesearch": "true", "per_page": 50, "order": "popular"},
-    )
-    if dados is None:
-        return None
-    return [(h["largeImageURL"], h.get("tags") or "") for h in dados.get("hits", [])]
+    try:
+        r = requests.get(
+            "https://pixabay.com/api/",
+            params={"key": chave, "q": busca[:100], "image_type": "photo", "orientation": "vertical",
+                    "safesearch": "true", "per_page": 50, "order": "popular"},
+            timeout=30,
+        )
+    except requests.RequestException:
+        return []
+    if r.status_code != 200:
+        print(f"   Pixabay respondeu {r.status_code} para '{busca}': {r.text[:120]}")
+        return []
+    return [(h["largeImageURL"], h.get("tags") or "") for h in r.json().get("hits", [])]
 
 
 def _openverse(busca):
     """Openverse (banco aberto, sem chave). Só domínio público (CC0/PDM): pode usar sem dar crédito."""
-    dados = _json(
-        "Openverse", busca, "https://api.openverse.org/v1/images/",
-        params={"q": busca[:100], "license": "cc0,pdm", "aspect_ratio": "tall", "size": "large",
-                "extension": "jpg", "mature": "false", "page_size": 20},
-        headers={"User-Agent": "saude-automatica/1.0"},
-    )
-    if dados is None:
-        return None
+    try:
+        r = requests.get(
+            "https://api.openverse.org/v1/images/",
+            params={"q": busca[:100], "license": "cc0,pdm", "aspect_ratio": "tall", "size": "large",
+                    "extension": "jpg", "mature": "false", "page_size": 20},
+            headers={"User-Agent": "saude-automatica/1.0"},
+            timeout=30,
+        )
+    except requests.RequestException:
+        return []
+    if r.status_code != 200:
+        print(f"   Openverse respondeu {r.status_code} para '{busca}'")
+        return []
     saida = []
-    for h in dados.get("results", []):
+    for h in r.json().get("results", []):
         if h.get("source") == "wikimedia" or h.get("category") in ("illustration", "digitized_artwork"):
             continue  # obras de museu e desenhos: o canal usa só fotos
-        tags = " ".join([h.get("title") or ""] + [t.get("name") or "" for t in (h.get("tags") or [])])
+        tags =" ".join([h.get("title") or ""] + [t.get("name", "") for t in (h.get("tags") or [])])
         if h.get("url") and (h.get("width") or 0) <= 6000 and (h.get("height") or 0) <= 8000:
             saida.append((h["url"], tags))
     return saida
@@ -114,24 +116,12 @@ def _openverse(busca):
 FONTES = [_pexels, _pixabay, _openverse]
 
 
-def _pesquisar(fonte, busca):
-    """Consulta uma fonte usando o cache. Falhas não são guardadas, para tentar de novo depois."""
-    chave = (fonte.__name__, busca)
-    if chave not in _CACHE:
-        resultado = fonte(busca)
-        if resultado is None:
-            return []
-        _CACHE[chave] = resultado
-    return _CACHE[chave]
-
-
 def _baixar(url, caminho):
     try:
         r = requests.get(url, timeout=60)
     except requests.RequestException:
         return False
-    # só aceita JPEG de verdade (os 3 primeiros bytes), para não salvar HTML ou PNG como .jpg
-    if r.status_code == 200 and len(r.content) > 20_000 and r.content.startswith(b"\xff\xd8\xff"):
+    if r.status_code == 200 and len(r.content) > 20_000:
         with open(caminho, "wb") as f:
             f.write(r.content)
         return True
@@ -151,8 +141,7 @@ def _escolher(termo, tema, usadas):
         buscas.append(" ".join(p_termo[-2:]))  # o núcleo do termo costuma estar no fim ("dry lips")
     candidatos, vistos = [], set()
     for busca in dict.fromkeys(buscas):
-        # todas as fontes concorrem juntas
-        resultados = [item for fonte in FONTES for item in _pesquisar(fonte, busca)]
+        resultados = [item for fonte in FONTES for item in fonte(busca)]  # todas as fontes concorrem juntas
         for url, tags in resultados:
             if url in usadas or url in vistos:
                 continue
@@ -161,7 +150,10 @@ def _escolher(termo, tema, usadas):
                 continue  # foto com animal ou conteúdo proibido: descartada
             n_termo, n_tema = _nota(p_termo, p_tema, tags)
             if n_termo >= minimo:
-                candidatos.append((n_termo * 2 + n_tema, url, tags))
+                nota = n_termo * 2 + n_tema
+                if PESSOAS.search(tags) and not PESSOAS.search(termo):
+                    nota -= 6  # o termo pede um objeto/cena, mas a foto mostra gente posando
+                candidatos.append((nota, url, tags))
         if len(candidatos) >= 3:
             break
     candidatos.sort(key=lambda c: -c[0])
