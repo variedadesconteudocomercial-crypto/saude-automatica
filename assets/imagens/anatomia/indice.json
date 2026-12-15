@@ -600,5 +600,466 @@
       "fatty liver"
     ],
     "variacao": 2
+  },
+  {
+    "arquivo": "throat-larynx-windpipe-vocal-cords-anatomical-medical-model-side-view-garganta-voz-voice-tonsils-v1.jpg",
+    "tema_id": "garganta",
+    "nome_pt": "Garganta e laringe",
+    "nome_en": "Throat and larynx",
+    "palavras": [
+      "garganta",
+      "voz",
+      "amígdalas",
+      "throat",
+      "voice",
+      "tonsils"
+    ],
+    "variacao": 1
+  },
+  {
+    "arquivo": "kidneys-two-ureters-renal-vessels-rim-rins-urina-kidney-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "rins",
+    "nome_pt": "Rins",
+    "nome_en": "Kidneys",
+    "palavras": [
+      "rim",
+      "rins",
+      "urina",
+      "kidney",
+      "kidneys"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "stomach-cutaway-inner-lining-gastrite-azia-refluxo-acid-reflux-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "estomago",
+    "nome_pt": "Estômago",
+    "nome_en": "Stomach",
+    "palavras": [
+      "estômago",
+      "gastrite",
+      "azia",
+      "refluxo",
+      "stomach",
+      "acid reflux"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "intestines-small-large-intestine-digestive-tract-intestino-digestion-gut-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "intestino",
+    "nome_pt": "Intestino",
+    "nome_en": "Intestines",
+    "palavras": [
+      "intestino",
+      "digestão",
+      "prisão de ventre",
+      "intestines",
+      "digestion",
+      "gut"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "pancreas-duodenum-insulina-diabetes-insulin-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "pancreas",
+    "nome_pt": "Pâncreas",
+    "nome_en": "Pancreas",
+    "palavras": [
+      "pâncreas",
+      "insulina",
+      "diabetes",
+      "pancreas",
+      "insulin"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "thyroid-gland-windpipe-neck-tireoide-metabolismo-hormone-metabolism-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "tireoide",
+    "nome_pt": "Tireoide",
+    "nome_en": "Thyroid",
+    "palavras": [
+      "tireoide",
+      "hormônio",
+      "metabolismo",
+      "thyroid",
+      "hormone",
+      "metabolism"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "bladder-urinary-system-ureters-kidneys-bexiga-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "bexiga",
+    "nome_pt": "Bexiga e sistema urinário",
+    "nome_en": "Bladder and urinary system",
+    "palavras": [
+      "bexiga",
+      "urinário",
+      "infecção urinária",
+      "bladder",
+      "urinary"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "spine-vertebrae-intervertebral-discs-coluna-costas-postura-back-pain-posture-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "coluna",
+    "nome_pt": "Coluna vertebral",
+    "nome_en": "Spine",
+    "palavras": [
+      "coluna",
+      "costas",
+      "hérnia de disco",
+      "postura",
+      "spine",
+      "back pain",
+      "posture"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "knee-joint-bones-cartilage-ligaments-joelho-cartilagem-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "joelho",
+    "nome_pt": "Joelho",
+    "nome_en": "Knee",
+    "palavras": [
+      "joelho",
+      "articulação",
+      "cartilagem",
+      "knee",
+      "joint",
+      "cartilage"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "shoulder-joint-bones-muscles-tendons-ombro-tendon-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "ombro",
+    "nome_pt": "Ombro",
+    "nome_en": "Shoulder",
+    "palavras": [
+      "ombro",
+      "tendão",
+      "shoulder",
+      "tendon"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "hand-bones-tendons-nerves-wrist-punho-artrite-arthritis-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "mao",
+    "nome_pt": "Mão",
+    "nome_en": "Hand",
+    "palavras": [
+      "mão",
+      "punho",
+      "artrite",
+      "túnel do carpo",
+      "hand",
+      "wrist",
+      "arthritis"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "foot-bones-arch-tendons-fascite-plantar-feet-fasciitis-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "pe",
+    "nome_pt": "Pé",
+    "nome_en": "Foot",
+    "palavras": [
+      "pé",
+      "pés",
+      "fascite plantar",
+      "foot",
+      "feet",
+      "plantar fasciitis"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "muscles-muscular-system-superficial-treino-muscle-exercise-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "musculos",
+    "nome_pt": "Músculos",
+    "nome_en": "Muscles",
+    "palavras": [
+      "músculo",
+      "musculação",
+      "treino",
+      "muscle",
+      "muscles",
+      "exercise"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "skin-cross-section-epidermis-dermis-hair-follicle-vessels-pele-acne-envelhecimento-aging-dermatology-anatomy-v2.jpg",
+    "tema_id": "pele",
+    "nome_pt": "Pele",
+    "nome_en": "Skin",
+    "palavras": [
+      "pele",
+      "acne",
+      "envelhecimento",
+      "skin",
+      "aging",
+      "dermatology"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "eye-cross-section-lens-retina-optic-nerve-olho-vista-vision-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "olho",
+    "nome_pt": "Olho",
+    "nome_en": "Eye",
+    "palavras": [
+      "olho",
+      "visão",
+      "vista",
+      "eye",
+      "vision",
+      "retina"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "ear-cross-section-outer-middle-inner-ouvido-zumbido-hearing-tinnitus-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "ouvido",
+    "nome_pt": "Ouvido",
+    "nome_en": "Ear",
+    "palavras": [
+      "ouvido",
+      "audição",
+      "zumbido",
+      "ear",
+      "hearing",
+      "tinnitus"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "teeth-tooth-cross-section-enamel-dentin-pulp-root-dente-dentes-gengiva-cavity-gums-anatomy-v2.jpg",
+    "tema_id": "dentes",
+    "nome_pt": "Dentes",
+    "nome_en": "Teeth",
+    "palavras": [
+      "dente",
+      "dentes",
+      "cárie",
+      "gengiva",
+      "tooth",
+      "teeth",
+      "cavity",
+      "gums"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "neurons-network-glowing-dendrites-axons-nervos-sistema-nervoso-neuron-nerves-nervous-system-anatomy-medical-v2.jpg",
+    "tema_id": "neuronios",
+    "nome_pt": "Neurônios",
+    "nome_en": "Neurons",
+    "palavras": [
+      "neurônio",
+      "nervos",
+      "sistema nervoso",
+      "neuron",
+      "nerves",
+      "nervous system"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "synapse-two-neurons-neurotransmitters-sinapse-neurotransmissor-dopamina-serotonina-dopamine-serotonin-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "sinapse",
+    "nome_pt": "Sinapse",
+    "nome_en": "Synapse",
+    "palavras": [
+      "sinapse",
+      "neurotransmissor",
+      "dopamina",
+      "serotonina",
+      "synapse",
+      "dopamine",
+      "serotonin"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "arteries-vessels-circulatory-system-veins-veia-artery-vein-circulation-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "arterias",
+    "nome_pt": "Artérias e vasos",
+    "nome_en": "Arteries and vessels",
+    "palavras": [
+      "artéria",
+      "veia",
+      "circulação",
+      "artery",
+      "vein",
+      "circulation"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "clogged-artery-cross-section-cholesterol-plaque-buildup-colesterol-placa-entupimento-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "aterosclerose",
+    "nome_pt": "Placa na artéria",
+    "nome_en": "Clogged artery",
+    "palavras": [
+      "colesterol",
+      "placa",
+      "entupimento",
+      "cholesterol",
+      "plaque",
+      "clogged artery"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "blood-cells-red-white-platelets-flowing-vessel-sangue-anemia-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "sangue",
+    "nome_pt": "Células do sangue",
+    "nome_en": "Blood cells",
+    "palavras": [
+      "sangue",
+      "hemácia",
+      "anemia",
+      "blood",
+      "red blood cells",
+      "anemia"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "immune-cells-white-blood-attacking-bacteria-viruses-imunidade-defesa-sistema-imune-gripe-system-immunity-v2.jpg",
+    "tema_id": "imunidade",
+    "nome_pt": "Células de defesa",
+    "nome_en": "Immune cells",
+    "palavras": [
+      "imunidade",
+      "defesa",
+      "sistema imune",
+      "gripe",
+      "immune system",
+      "immunity",
+      "flu"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "bacteria-colorful-microbes-microscopic-scientific-view-microbiota-infection-microbiome-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "bacterias",
+    "nome_pt": "Bactérias",
+    "nome_en": "Bacteria",
+    "palavras": [
+      "bactéria",
+      "infecção",
+      "microbiota",
+      "bacteria",
+      "infection",
+      "microbiome"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "virus-viruses-seen-under-microscope-spiky-surface-proteins-virose-viral-infection-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "virus",
+    "nome_pt": "Vírus",
+    "nome_en": "Virus",
+    "palavras": [
+      "vírus",
+      "virose",
+      "virus",
+      "viral infection"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "dna-glowing-double-helix-chromosomes-gene-genes-genetics-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "dna",
+    "nome_pt": "DNA",
+    "nome_en": "DNA",
+    "palavras": [
+      "dna",
+      "gene",
+      "genética",
+      "hereditário",
+      "genes",
+      "genetics"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "cell-cutaway-nucleus-organelles-celular-cellular-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "celula",
+    "nome_pt": "Célula",
+    "nome_en": "Cell",
+    "palavras": [
+      "célula",
+      "celular",
+      "cell",
+      "cellular"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "lymphatic-system-lymph-nodes-linfonodo-node-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "linfatico",
+    "nome_pt": "Sistema linfático",
+    "nome_en": "Lymphatic system",
+    "palavras": [
+      "linfonodo",
+      "ínguas",
+      "sistema linfático",
+      "lymph node",
+      "lymphatic"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "nose-sinuses-nasal-cavity-paranasal-skull-nariz-sinusite-rinite-sinusitis-allergy-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "nariz_seios",
+    "nome_pt": "Nariz e seios da face",
+    "nome_en": "Nose and sinuses",
+    "palavras": [
+      "nariz",
+      "sinusite",
+      "rinite",
+      "nose",
+      "sinusitis",
+      "allergy"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "skull-jaw-enxaqueca-head-headache-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "cranio",
+    "nome_pt": "Crânio",
+    "nome_en": "Skull",
+    "palavras": [
+      "crânio",
+      "cabeça",
+      "enxaqueca",
+      "dor de cabeça",
+      "skull",
+      "head",
+      "headache"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "brain-sleep-head-profile-glowing-calming-moon-like-light-concept-sono-dormir-insomnia-anatomy-v2.jpg",
+    "tema_id": "sono",
+    "nome_pt": "Cérebro e sono",
+    "nome_en": "Brain and sleep",
+    "palavras": [
+      "sono",
+      "insônia",
+      "dormir",
+      "sleep",
+      "insomnia"
+    ],
+    "variacao": 2
   }
 ]
