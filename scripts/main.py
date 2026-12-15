@@ -1,10 +1,5 @@
 # main.py — pega o próximo tema, gera o vídeo em PT e EN e publica cada um no seu canal
 # (roda sozinho no GitHub Actions)
-imagens = escolher_do_banco(roteiro_pt, tema)
-print(f"🖼️ Banco próprio: {len(imagens)} imagens")
-if len(imagens) < 4:  # poucas combinaram: completa com Pexels/Pixabay
-    imagens += baixar_imagens(roteiro_pt["busca_imagens"], f"{SAIDA}/imagens", roteiro_pt["tema_imagem"])
-from banco import escolher_do_banco
 import csv
 import glob
 import json
@@ -16,6 +11,7 @@ from datetime import datetime, timezone
 from roteiro import gerar_roteiro, traduzir_roteiro
 from narracao import gerar_narracao
 from imagens import baixar_imagens
+from banco import escolher_do_banco
 from video import montar_video
 from youtube import publicar, credenciais_ok
 
@@ -110,8 +106,12 @@ def main():
         else:
             print("⏭️ [en] Versão em inglês pulada: não passou nas regras de segurança.")
 
-    # 3) Imagens: baixadas uma vez e usadas nos dois vídeos
-    imagens = baixar_imagens(roteiro_pt["busca_imagens"], f"{SAIDA}/imagens", roteiro_pt["tema_imagem"])
+    # 3) Imagens: primeiro o banco próprio (anatomia 3D); se poucas combinarem,
+    #    completa com Pexels/Pixabay. Usadas nos dois vídeos.
+    imagens = escolher_do_banco(roteiro_pt, tema)
+    print(f"🖼️ Banco próprio: {len(imagens)} imagens")
+    if len(imagens) < 4:
+        imagens += baixar_imagens(roteiro_pt["busca_imagens"], f"{SAIDA}/imagens", roteiro_pt["tema_imagem"])
     musicas = glob.glob("assets/musica/*.mp3")
     musica = random.choice(musicas) if musicas else None
 
