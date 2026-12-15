@@ -1061,5 +1061,21 @@
       "insomnia"
     ],
     "variacao": 2
+  },
+  {
+    "arquivo": "skeleton-full-osso-ossos-esqueleto-osteoporose-bones-osteoporosis-anatomy-medical-illustration-v2.jpg",
+    "tema_id": "esqueleto",
+    "nome_pt": "Esqueleto",
+    "nome_en": "Skeleton",
+    "palavras": [
+      "osso",
+      "ossos",
+      "esqueleto",
+      "osteoporose",
+      "bones",
+      "skeleton",
+      "osteoporosis"
+    ],
+    "variacao": 2
   }
 ]
