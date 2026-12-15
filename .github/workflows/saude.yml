@@ -47,7 +47,6 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Completar o banco de imagens 3D (10 por execução até ficar completo)
-        if: ${{ vars.GERAR_BANCO != 'nao' }}
         continue-on-error: true
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
