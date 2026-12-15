@@ -46,13 +46,17 @@ jobs:
       - name: Instalar dependências
         run: pip install -r requirements.txt
 
-      - name: Completar o banco de imagens 3D (10 por execução até ficar completo)
+      - name: Completar o banco de imagens 3D (até ficar completo)
+        if: ${{ vars.GERAR_BANCO != 'nao' }}
         continue-on-error: true
         env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           IMAGEM_MODELO: ${{ vars.IMAGEM_MODELO }}
-          LIMITE: "10"
+          LIMITE: "40"
           VARIACOES: "2"
+          PAUSA: "3"
         run: |
           pip install pillow
           python scripts/gerar_banco_imagens.py
