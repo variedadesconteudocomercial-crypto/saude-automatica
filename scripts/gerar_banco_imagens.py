@@ -7,9 +7,15 @@
 - Retoma de onde parou: imagens que já existem não são geradas de novo
 - Para sozinho ao atingir o LIMITE da execução ou se a cota da API acabar
 
+Provedores (usa o primeiro que tiver chave):
+  1) Cloudflare Workers AI, grátis: CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN (modelo FLUX.1 schnell)
+  2) Gemini (exige plano pago do Google): GEMINI_API_KEY
+
 Variáveis de ambiente:
-  GEMINI_API_KEY   (obrigatória)
-  IMAGEM_MODELO    modelo de imagem (padrão: gemini-2.5-flash-image)
+  CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN   (provedor grátis)
+  CLOUDFLARE_MODELO  (padrão: @cf/black-forest-labs/flux-1-schnell)
+  GEMINI_API_KEY     (alternativa paga)
+  IMAGEM_MODELO      modelo de imagem do Gemini (padrão: gemini-2.5-flash-image)
   LIMITE           máximo de imagens novas por execução (padrão: 40)
   VARIACOES        imagens por tema (padrão: 2, máximo: 3)
   PAUSA            segundos entre chamadas (padrão: 8)
@@ -34,6 +40,11 @@ LIMITE = int(os.environ.get("LIMITE") or 40)
 VARIACOES = min(int(os.environ.get("VARIACOES") or 2), 3)
 PAUSA = float(os.environ.get("PAUSA") or 8)
 
+CF_ACCOUNT = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
+CF_TOKEN = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
+CF_MODELO = os.environ.get("CLOUDFLARE_MODELO", "").strip() or "@cf/black-forest-labs/flux-1-schnell"
+PROVEDOR = "cloudflare" if (CF_ACCOUNT and CF_TOKEN) else "gemini"
+
 ESTILO = (
     "Professional 3D medical illustration of {desc}. {angulo}. "
     "Scientific illustration style, realistic and anatomically accurate, "
@@ -41,6 +52,15 @@ ESTILO = (
     "deep navy-blue gradient background, vertical 9:16 composition with the "
     "subject centered and empty space at the top and bottom. "
     "No text, no labels, no letters, no numbers, no arrows, no watermark, no logo."
+)
+
+# O FLUX não tem "prompt negativo": por isso o estilo é descrito só de forma positiva
+ESTILO_FLUX = (
+    "Professional 3D medical illustration render of {desc}. {angulo}. "
+    "Realistic, anatomically accurate scientific visualization, soft studio lighting, "
+    "subtle rim glow, highly detailed, smooth glossy materials, textbook quality. "
+    "A single subject floating in the center of a square frame with plenty of empty "
+    "space around it, on a smooth plain dark navy-blue gradient background."
 )
 
 ANGULOS = [
@@ -168,7 +188,7 @@ def salvar_indice(itens):
     INDICE.write_text(json.dumps(itens, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def gerar_imagem(prompt):
+def gerar_imagem_gemini(prompt):
     """Devolve os bytes da imagem, ou None se falhar. Levanta CotaEsgotada no 429."""
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODELO}:generateContent"
     corpo = {
@@ -180,7 +200,7 @@ def gerar_imagem(prompt):
     }
     cabecalhos = {"Content-Type": "application/json", "x-goog-api-key": API_KEY}
     dados = None
-    for tentativa in range(4):
+    for tentativa in range(3):
         req = urllib.request.Request(url, data=json.dumps(corpo).encode(), headers=cabecalhos)
         try:
             with urllib.request.urlopen(req, timeout=120) as r:
@@ -189,9 +209,9 @@ def gerar_imagem(prompt):
         except urllib.error.HTTPError as e:
             msg = e.read().decode(errors="ignore")[:300]
             if e.code == 429:
-                if tentativa == 3:
+                if tentativa == 2:
                     raise CotaEsgotada(msg)
-                espera = 30 * (tentativa + 1)
+                espera = 20 * (tentativa + 1)
                 print(f"  limite de uso (429), aguardando {espera}s...")
                 time.sleep(espera)
                 continue
@@ -218,11 +238,74 @@ def gerar_imagem(prompt):
     return None
 
 
+def gerar_imagem_cloudflare(prompt):
+    """FLUX.1 schnell no Cloudflare Workers AI (plano gratuito: 10.000 neurônios por dia)."""
+    url = f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT}/ai/run/{CF_MODELO}"
+    cabecalhos = {
+        "Authorization": f"Bearer {CF_TOKEN}",
+        "Content-Type": "application/json",
+        "User-Agent": "saude-automatica/1.0",
+    }
+    corpo = {"prompt": prompt, "steps": 4}
+    dados = None
+    for _ in range(3):
+        req = urllib.request.Request(url, data=json.dumps(corpo).encode(), headers=cabecalhos)
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                dados = json.load(r)
+            break
+        except urllib.error.HTTPError as e:
+            msg = e.read().decode(errors="ignore")[:300]
+            if e.code == 429 or "neuron" in msg.lower() or "4006" in msg:
+                raise CotaEsgotada(msg)
+            if e.code >= 500:
+                time.sleep(10)
+                continue
+            print(f"  erro HTTP {e.code}: {msg}")
+            return None
+        except Exception as e:
+            print(f"  falha de rede: {e}")
+            time.sleep(10)
+    if not dados:
+        return None
+    b64 = (dados.get("result") or {}).get("image") or dados.get("image")
+    if not b64:
+        print(f"  sem imagem na resposta: {str(dados)[:200]}")
+        return None
+    return base64.b64decode(b64)
+
+
+def gerar_imagem(prompt):
+    if PROVEDOR == "cloudflare":
+        return gerar_imagem_cloudflare(prompt)
+    return gerar_imagem_gemini(prompt)
+
+
+def para_vertical(img):
+    """Imagem quadrada -> 1080x1920: o quadrado fica inteiro no meio e o fundo escuro
+    continua para cima e para baixo (o vídeo é vertical)."""
+    from PIL import Image, ImageFilter
+    largura, altura = 1080, 1920
+    quadrado = img.resize((largura, largura))
+    faixa = (altura - largura) // 2
+    topo = quadrado.crop((0, 0, largura, 6)).resize((largura, faixa), Image.BICUBIC)
+    base = quadrado.crop((0, largura - 6, largura, largura)).resize((largura, faixa), Image.BICUBIC)
+    topo = topo.filter(ImageFilter.GaussianBlur(30))
+    base = base.filter(ImageFilter.GaussianBlur(30))
+    tela = Image.new("RGB", (largura, altura))
+    tela.paste(topo, (0, 0))
+    tela.paste(quadrado, (0, faixa))
+    tela.paste(base, (0, faixa + largura))
+    return tela
+
+
 def salvar_imagem(bruto, base):
-    """Converte para JPEG (leve) se o Pillow existir; senão salva como veio."""
+    """Converte para JPEG vertical (leve) se o Pillow existir; senão salva como veio."""
     try:
         from PIL import Image
         img = Image.open(io.BytesIO(bruto)).convert("RGB")
+        if abs(img.width / img.height - 1) < 0.1:  # quadrada (FLUX): monta o formato vertical
+            img = para_vertical(img)
         destino = PASTA / f"{base}.jpg"
         img.save(destino, "JPEG", quality=88, optimize=True)
     except ImportError:
@@ -232,8 +315,12 @@ def salvar_imagem(bruto, base):
 
 
 def main():
-    if not API_KEY:
-        print("ERRO: defina GEMINI_API_KEY.")
+    if PROVEDOR == "cloudflare":
+        print(f"Provedor: Cloudflare Workers AI ({CF_MODELO})")
+    elif API_KEY:
+        print(f"Provedor: Gemini ({MODELO})")
+    else:
+        print("ERRO: defina CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN (grátis) ou GEMINI_API_KEY.")
         sys.exit(1)
     PASTA.mkdir(parents=True, exist_ok=True)
     indice = carregar_indice()
@@ -249,7 +336,8 @@ def main():
                 if novos >= LIMITE:
                     raise StopIteration
                 print(f"[{novos + 1}/{LIMITE}] {pt} (variação {v + 1})")
-                prompt = ESTILO.format(desc=desc, angulo=ANGULOS[v % len(ANGULOS)])
+                estilo = ESTILO_FLUX if PROVEDOR == "cloudflare" else ESTILO
+                prompt = estilo.format(desc=desc, angulo=ANGULOS[v % len(ANGULOS)])
                 bruto = gerar_imagem(prompt)
                 if bruto:
                     nome = salvar_imagem(bruto, base)
