@@ -33,6 +33,8 @@ from pathlib import Path
 
 PASTA = Path("assets/imagens/anatomia")
 INDICE = PASTA / "indice.json"
+FALHAS = PASTA / "falhas.json"  # quantas vezes cada imagem foi recusada (ex.: filtro de conteúdo)
+MAX_FALHAS = 2
 
 API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 MODELO = os.environ.get("IMAGEM_MODELO", "").strip() or "gemini-2.5-flash-image"
@@ -133,15 +135,11 @@ TEMAS = [
      ["dna", "gene", "genética", "hereditário", "genes", "genetics"]),
     ("celula", "Célula", "Cell", "a human cell cutaway showing nucleus and organelles",
      ["célula", "celular", "cell", "cellular"]),
-    ("mitocondria", "Mitocôndria", "Mitochondria", "a mitochondrion in cross-section showing cristae",
+    ("mitocondria", "Mitocôndria", "Mitochondria", "a mitochondrion, a cell organelle with folded inner membranes, microscopic scientific 3D render",
      ["mitocôndria", "energia", "cansaço", "mitochondria", "energy", "fatigue"]),
-    ("reprodutor_feminino", "Sistema reprodutor feminino", "Female reproductive system", "the female reproductive system, uterus, ovaries and fallopian tubes, anatomical",
-     ["útero", "ovário", "menstruação", "gravidez", "uterus", "ovaries", "pregnancy"]),
-    ("reprodutor_masculino", "Sistema reprodutor masculino", "Male reproductive system", "the male reproductive system, anatomical cross-section with prostate",
-     ["próstata", "testosterona", "prostate", "testosterone"]),
     ("linfatico", "Sistema linfático", "Lymphatic system", "the human lymphatic system with lymph nodes",
      ["linfonodo", "ínguas", "sistema linfático", "lymph node", "lymphatic"]),
-    ("garganta", "Garganta e laringe", "Throat and larynx", "the human throat, larynx and esophagus in cross-section",
+    ("garganta", "Garganta e laringe", "Throat and larynx", "the human larynx and windpipe with vocal cords, anatomical medical model, side view",
      ["garganta", "voz", "amígdalas", "throat", "voice", "tonsils"]),
     ("nariz_seios", "Nariz e seios da face", "Nose and sinuses", "the nasal cavity and paranasal sinuses of the human skull",
      ["nariz", "sinusite", "rinite", "nose", "sinusitis", "allergy"]),
@@ -182,6 +180,19 @@ def carregar_indice():
         except Exception:
             print("Aviso: indice.json ilegível, recriando.")
     return []
+
+
+def carregar_falhas():
+    if FALHAS.exists():
+        try:
+            return json.loads(FALHAS.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {}
+
+
+def salvar_falhas(falhas):
+    FALHAS.write_text(json.dumps(falhas, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def salvar_indice(itens):
@@ -324,6 +335,7 @@ def main():
         sys.exit(1)
     PASTA.mkdir(parents=True, exist_ok=True)
     indice = carregar_indice()
+    falhas = carregar_falhas()
     feitos = {(i["tema_id"], i["variacao"]) for i in indice if (PASTA / i["arquivo"]).exists()}
 
     novos = 0
@@ -332,6 +344,8 @@ def main():
             for tid, pt, en, desc, palavras in TEMAS:
                 if (tid, v + 1) in feitos:
                     continue
+                if falhas.get(f"{tid}_{v + 1}", 0) >= MAX_FALHAS:
+                    continue  # a API já recusou esta imagem duas vezes: pula
                 base = nome_arquivo(en, desc, palavras, v + 1)
                 if novos >= LIMITE:
                     raise StopIteration
@@ -347,12 +361,18 @@ def main():
                     })
                     salvar_indice(indice)  # salva a cada imagem: nada se perde
                     novos += 1
+                else:
+                    falhas[f"{tid}_{v + 1}"] = falhas.get(f"{tid}_{v + 1}", 0) + 1
+                    salvar_falhas(falhas)
                 time.sleep(PAUSA)
     except StopIteration:
         print("Limite da execução atingido.")
     except CotaEsgotada as e:
         print(f"Cota da API esgotada, parando por hoje. Rode de novo depois. ({e})")
 
+    puladas = sum(1 for n in falhas.values() if n >= MAX_FALHAS)
+    if puladas:
+        print(f"Imagens recusadas pela API e puladas: {puladas}")
     total = len(TEMAS) * VARIACOES
     print(f"Concluído: {novos} novas imagens. Banco: {len(indice)} de {total} previstas.")
 
