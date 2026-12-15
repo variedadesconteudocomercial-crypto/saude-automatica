@@ -1,254 +1,258 @@
-
-#!/usr/bin/env python3
-"""Gera um banco de imagens (ilustração médica 3D / científica) com o Gemini.
-
-- Salva em banco_imagens/<tema>_<n>.jpg e mantém banco_imagens/indice.json
-- Retoma de onde parou: imagens que já existem não são geradas de novo
-- Para sozinho ao atingir o LIMITE da execução ou se a cota da API acabar
-
-Variáveis de ambiente:
-  GEMINI_API_KEY   (obrigatória)
-  IMAGEM_MODELO    modelo de imagem (padrão: gemini-2.5-flash-image)
-  LIMITE           máximo de imagens novas por execução (padrão: 40)
-  VARIACOES        imagens por tema (padrão: 2, máximo: 3)
-  PAUSA            segundos entre chamadas (padrão: 8)
-"""
-import base64
-import io
-import json
+# imagens.py — busca fotos VERTICAIS em 3 bancos grátis que trabalham juntos (Pexels, Pixabay e
+# Openverse): exatamente UMA por cena, na mesma ordem das falas. A foto com a melhor nota vence.
+#
+# O Pixabay não entende frases: para "person with dry lips" ele devolve milhares de rostos
+# quaisquer. Por isso cada foto recebe uma NOTA pelas palavras do termo que aparecem nas tags
+# dela (Pixabay) ou na descrição (Pexels), e só entram fotos que mostram mesmo o assunto.
 import os
-import sys
-import time
-import urllib.error
-import urllib.request
-from pathlib import Path
+import random
+import re
+import shutil
+import subprocess
 
-PASTA = Path("banco_imagens")
-INDICE = PASTA / "indice.json"
+import requests
 
-API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-MODELO = os.environ.get("IMAGEM_MODELO", "").strip() or "gemini-2.5-flash-image"
-LIMITE = int(os.environ.get("LIMITE") or 40)
-VARIACOES = min(int(os.environ.get("VARIACOES") or 2), 3)
-PAUSA = float(os.environ.get("PAUSA") or 8)
+from roteiro import ANIMAIS, IMAGEM_PROIBIDA
 
-ESTILO = (
-    "Professional 3D medical illustration of {desc}. {angulo}. "
-    "Scientific illustration style, realistic and anatomically accurate, "
-    "soft studio lighting, subtle rim glow, high detail, smooth materials, "
-    "deep navy-blue gradient background, vertical 9:16 composition with the "
-    "subject centered and empty space at the top and bottom. "
-    "No text, no labels, no letters, no numbers, no arrows, no watermark, no logo."
+# Fotos de gente posando / fundo de estúdio: viram o último recurso (objetos e cenas vêm primeiro)
+PESSOAS = re.compile(
+    r"\b(woman|women|girl|girls|man|men|boy|lady|female|male|model|portrait|face|faces|smiling|smile|"
+    r"businesswoman|businessman|secretary|office worker|beauty|fashion|pose|posing|selfie|"
+    r"scream\w*|shout\w*|angry|sad|crying|stress\w*|isolated|white background|studio)\b",
+    re.I,
 )
 
-ANGULOS = [
-    "Front view, centered",
-    "Three-quarter view, slightly rotated, dramatic lighting",
-    "Close-up detail view, partial cross-section showing internal structure",
-]
-
-# (id, nome_pt, nome_en, descrição para o prompt, palavras-chave pt/en)
-TEMAS = [
-    ("coracao", "Coração", "Heart", "the human heart with coronary arteries and major vessels",
-     ["coração", "cardíaco", "infarto", "pressão alta", "heart", "cardiac", "blood pressure"]),
-    ("pulmoes", "Pulmões", "Lungs", "the human lungs with bronchial tree",
-     ["pulmão", "respiração", "asma", "tosse", "lungs", "breathing", "asthma"]),
-    ("cerebro", "Cérebro", "Brain", "the human brain with visible folds and glowing neural activity",
-     ["cérebro", "memória", "mente", "avc", "brain", "memory", "stroke"]),
-    ("figado", "Fígado", "Liver", "the human liver with gallbladder",
-     ["fígado", "gordura no fígado", "detox", "liver", "fatty liver"]),
-    ("rins", "Rins", "Kidneys", "the two human kidneys with ureters and renal vessels",
-     ["rim", "rins", "urina", "kidney", "kidneys"]),
-    ("estomago", "Estômago", "Stomach", "the human stomach, cutaway showing inner lining",
-     ["estômago", "gastrite", "azia", "refluxo", "stomach", "acid reflux"]),
-    ("intestino", "Intestino", "Intestines", "the human small and large intestine, digestive tract",
-     ["intestino", "digestão", "prisão de ventre", "intestines", "digestion", "gut"]),
-    ("pancreas", "Pâncreas", "Pancreas", "the human pancreas with duodenum",
-     ["pâncreas", "insulina", "diabetes", "pancreas", "insulin"]),
-    ("tireoide", "Tireoide", "Thyroid", "the thyroid gland on the windpipe in the neck",
-     ["tireoide", "hormônio", "metabolismo", "thyroid", "hormone", "metabolism"]),
-    ("bexiga", "Bexiga e sistema urinário", "Bladder and urinary system", "the human urinary system with bladder, ureters and kidneys",
-     ["bexiga", "urinário", "infecção urinária", "bladder", "urinary"]),
-    ("coluna", "Coluna vertebral", "Spine", "the human spine with vertebrae and intervertebral discs",
-     ["coluna", "costas", "hérnia de disco", "postura", "spine", "back pain", "posture"]),
-    ("esqueleto", "Esqueleto", "Skeleton", "the full human skeleton",
-     ["osso", "ossos", "esqueleto", "osteoporose", "bones", "skeleton", "osteoporosis"]),
-    ("joelho", "Joelho", "Knee", "the human knee joint with bones, cartilage and ligaments",
-     ["joelho", "articulação", "cartilagem", "knee", "joint", "cartilage"]),
-    ("ombro", "Ombro", "Shoulder", "the human shoulder joint with bones, muscles and tendons",
-     ["ombro", "tendão", "shoulder", "tendon"]),
-    ("mao", "Mão", "Hand", "the bones, tendons and nerves of the human hand and wrist",
-     ["mão", "punho", "artrite", "túnel do carpo", "hand", "wrist", "arthritis"]),
-    ("pe", "Pé", "Foot", "the bones, arch and tendons of the human foot",
-     ["pé", "pés", "fascite plantar", "foot", "feet", "plantar fasciitis"]),
-    ("musculos", "Músculos", "Muscles", "the human muscular system, superficial muscles",
-     ["músculo", "musculação", "treino", "muscle", "muscles", "exercise"]),
-    ("pele", "Pele", "Skin", "a cross-section of human skin showing epidermis, dermis, hair follicle and vessels",
-     ["pele", "acne", "envelhecimento", "skin", "aging", "dermatology"]),
-    ("olho", "Olho", "Eye", "the human eye in cross-section showing lens, retina and optic nerve",
-     ["olho", "visão", "vista", "eye", "vision", "retina"]),
-    ("ouvido", "Ouvido", "Ear", "the human ear in cross-section showing outer, middle and inner ear",
-     ["ouvido", "audição", "zumbido", "ear", "hearing", "tinnitus"]),
-    ("dentes", "Dentes", "Teeth", "a human tooth in cross-section showing enamel, dentin, pulp and root",
-     ["dente", "dentes", "cárie", "gengiva", "tooth", "teeth", "cavity", "gums"]),
-    ("neuronios", "Neurônios", "Neurons", "a network of glowing neurons with dendrites and axons",
-     ["neurônio", "nervos", "sistema nervoso", "neuron", "nerves", "nervous system"]),
-    ("sinapse", "Sinapse", "Synapse", "a synapse between two neurons with neurotransmitters",
-     ["sinapse", "neurotransmissor", "dopamina", "serotonina", "synapse", "dopamine", "serotonin"]),
-    ("arterias", "Artérias e vasos", "Arteries and vessels", "the human circulatory system, arteries and veins",
-     ["artéria", "veia", "circulação", "artery", "vein", "circulation"]),
-    ("aterosclerose", "Placa na artéria", "Clogged artery", "a cross-section of an artery with cholesterol plaque buildup",
-     ["colesterol", "placa", "entupimento", "cholesterol", "plaque", "clogged artery"]),
-    ("sangue", "Células do sangue", "Blood cells", "red blood cells, white blood cells and platelets flowing in a vessel",
-     ["sangue", "hemácia", "anemia", "blood", "red blood cells", "anemia"]),
-    ("imunidade", "Células de defesa", "Immune cells", "white blood cells attacking bacteria and viruses",
-     ["imunidade", "defesa", "sistema imune", "gripe", "immune system", "immunity", "flu"]),
-    ("bacterias", "Bactérias", "Bacteria", "colorful bacteria and microbes, microscopic scientific view",
-     ["bactéria", "infecção", "microbiota", "bacteria", "infection", "microbiome"]),
-    ("virus", "Vírus", "Virus", "viruses seen under a microscope, spiky surface proteins",
-     ["vírus", "virose", "virus", "viral infection"]),
-    ("dna", "DNA", "DNA", "a glowing DNA double helix with chromosomes",
-     ["dna", "gene", "genética", "hereditário", "genes", "genetics"]),
-    ("celula", "Célula", "Cell", "a human cell cutaway showing nucleus and organelles",
-     ["célula", "celular", "cell", "cellular"]),
-    ("mitocondria", "Mitocôndria", "Mitochondria", "a mitochondrion in cross-section showing cristae",
-     ["mitocôndria", "energia", "cansaço", "mitochondria", "energy", "fatigue"]),
-    ("reprodutor_feminino", "Sistema reprodutor feminino", "Female reproductive system", "the female reproductive system, uterus, ovaries and fallopian tubes, anatomical",
-     ["útero", "ovário", "menstruação", "gravidez", "uterus", "ovaries", "pregnancy"]),
-    ("reprodutor_masculino", "Sistema reprodutor masculino", "Male reproductive system", "the male reproductive system, anatomical cross-section with prostate",
-     ["próstata", "testosterona", "prostate", "testosterone"]),
-    ("linfatico", "Sistema linfático", "Lymphatic system", "the human lymphatic system with lymph nodes",
-     ["linfonodo", "ínguas", "sistema linfático", "lymph node", "lymphatic"]),
-    ("garganta", "Garganta e laringe", "Throat and larynx", "the human throat, larynx and esophagus in cross-section",
-     ["garganta", "voz", "amígdalas", "throat", "voice", "tonsils"]),
-    ("nariz_seios", "Nariz e seios da face", "Nose and sinuses", "the nasal cavity and paranasal sinuses of the human skull",
-     ["nariz", "sinusite", "rinite", "nose", "sinusitis", "allergy"]),
-    ("cranio", "Crânio", "Skull", "the human skull with jaw",
-     ["crânio", "cabeça", "enxaqueca", "dor de cabeça", "skull", "head", "headache"]),
-    ("gordura", "Gordura corporal", "Body fat", "visceral and subcutaneous fat tissue in a human torso cross-section",
-     ["gordura", "obesidade", "barriga", "emagrecer", "fat", "obesity", "weight loss"]),
-    ("sono", "Cérebro e sono", "Brain and sleep", "a human head profile with a glowing brain and calming moon-like light, sleep concept",
-     ["sono", "insônia", "dormir", "sleep", "insomnia"]),
-]
+# Palavras que não dizem o que a foto mostra (não contam na nota nem vão para a busca)
+VAZIAS = {
+    "a", "an", "the", "of", "with", "on", "in", "at", "into", "for", "and", "or", "to", "from", "by",
+    "person", "people", "man", "woman", "men", "women", "someone", "young", "adult", "holding",
+    "looking", "showing", "having", "being", "his", "her", "their", "close", "up", "closeup", "photo",
+}
 
 
-class CotaEsgotada(Exception):
-    pass
+def _chave(nome):
+    return (os.getenv(nome) or "").strip()  # .strip() evita erro por espaço/quebra de linha no secret
 
 
-def carregar_indice():
-    if INDICE.exists():
-        try:
-            return json.loads(INDICE.read_text(encoding="utf-8"))
-        except Exception:
-            print("Aviso: indice.json ilegível, recriando.")
-    return []
+def _palavras(texto):
+    return [w for w in re.findall(r"[a-z]+", (texto or "").lower()) if w not in VAZIAS and len(w) > 2]
 
 
-def salvar_indice(itens):
-    INDICE.write_text(json.dumps(itens, ensure_ascii=False, indent=2), encoding="utf-8")
+def _bate(palavra, texto_tags):
+    """A palavra (ou sua raiz: 'drinking' → 'drink') aparece nas tags/descrição?"""
+    raiz = palavra[:5] if len(palavra) > 5 else palavra
+    return raiz in texto_tags
 
 
-def gerar_imagem(prompt):
-    """Devolve os bytes da imagem, ou None se falhar. Levanta CotaEsgotada no 429."""
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODELO}:generateContent"
-    corpo = {
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {
-            "responseModalities": ["IMAGE"],
-            "imageConfig": {"aspectRatio": "9:16"},
-        },
-    }
-    cabecalhos = {"Content-Type": "application/json", "x-goog-api-key": API_KEY}
-    dados = None
-    for tentativa in range(4):
-        req = urllib.request.Request(url, data=json.dumps(corpo).encode(), headers=cabecalhos)
-        try:
-            with urllib.request.urlopen(req, timeout=120) as r:
-                dados = json.load(r)
+def _nota(palavras_termo, palavras_tema, texto_tags):
+    texto_tags = (texto_tags or "").lower()
+    termo = sum(1 for w in palavras_termo if _bate(w, texto_tags))
+    tema = sum(1 for w in palavras_tema if _bate(w, texto_tags))
+    return termo, tema
+
+
+def _pexels(busca):
+    chave = _chave("PEXELS_KEY")
+    if not chave:
+        return []
+    try:
+        r = requests.get(
+            "https://api.pexels.com/v1/search",
+            headers={"Authorization": chave},
+            params={"query": busca, "per_page": 30, "orientation": "portrait"},
+            timeout=30,
+        )
+    except requests.RequestException:
+        return []
+    if r.status_code != 200:
+        print(f"   Pexels respondeu {r.status_code} para '{busca}'")
+        return []
+    return [(p["src"]["original"] + "?auto=compress&cs=tinysrgb&h=1920", p.get("alt") or "")
+            for p in r.json().get("photos", [])]
+
+
+def _pixabay(busca):
+    chave = _chave("PIXABAY_KEY")
+    if not chave:
+        return []
+    try:
+        r = requests.get(
+            "https://pixabay.com/api/",
+            params={"key": chave, "q": busca[:100], "image_type": "photo", "orientation": "vertical",
+                    "safesearch": "true", "per_page": 50, "order": "popular"},
+            timeout=30,
+        )
+    except requests.RequestException:
+        return []
+    if r.status_code != 200:
+        print(f"   Pixabay respondeu {r.status_code} para '{busca}': {r.text[:120]}")
+        return []
+    return [(h["largeImageURL"], h.get("tags") or "") for h in r.json().get("hits", [])]
+
+
+def _openverse(busca):
+    """Openverse (banco aberto, sem chave). Só domínio público (CC0/PDM): pode usar sem dar crédito."""
+    try:
+        r = requests.get(
+            "https://api.openverse.org/v1/images/",
+            params={"q": busca[:100], "license": "cc0,pdm", "aspect_ratio": "tall", "size": "large",
+                    "extension": "jpg", "mature": "false", "page_size": 20},
+            headers={"User-Agent": "saude-automatica/1.0"},
+            timeout=30,
+        )
+    except requests.RequestException:
+        return []
+    if r.status_code != 200:
+        print(f"   Openverse respondeu {r.status_code} para '{busca}'")
+        return []
+    saida = []
+    for h in r.json().get("results", []):
+        if h.get("source") == "wikimedia" or h.get("category") in ("illustration", "digitized_artwork"):
+            continue  # obras de museu e desenhos: o canal usa só fotos
+        tags = " ".join([h.get("title") or ""] + [t.get("name", "") for t in (h.get("tags") or [])])
+        if h.get("url") and (h.get("width") or 0) <= 6000 and (h.get("height") or 0) <= 8000:
+            saida.append((h["url"], tags))
+    return saida
+
+
+FONTES = [_pexels, _pixabay, _openverse]
+
+
+def _baixar(url, caminho):
+    try:
+        r = requests.get(url, timeout=60)
+    except requests.RequestException:
+        return False
+    if r.status_code == 200 and len(r.content) > 20_000:
+        with open(caminho, "wb") as f:
+            f.write(r.content)
+        return True
+    return False
+
+
+def _escolher(termo, tema, usadas):
+    """Lista de (url, descrição) que mostram o termo, da mais fiel para a menos fiel."""
+    p_termo = _palavras(termo)
+    p_tema = _palavras(tema)
+    if not p_termo:
+        return []
+    # precisa bater com pelo menos metade das palavras do termo (mínimo 1)
+    minimo = max(1, (len(p_termo) + 1) // 2)
+    buscas = [termo, " ".join(p_termo)]
+    if len(p_termo) > 2:
+        buscas.append(" ".join(p_termo[-2:]))  # o núcleo do termo costuma estar no fim ("dry lips")
+    candidatos, vistos = [], set()
+    for busca in dict.fromkeys(buscas):
+        resultados = [item for fonte in FONTES for item in fonte(busca)]  # todas as fontes concorrem juntas
+        for url, tags in resultados:
+            if url in usadas or url in vistos:
+                continue
+            vistos.add(url)
+            if ANIMAIS.search(tags) or IMAGEM_PROIBIDA.search(tags):
+                continue  # foto com animal ou conteúdo proibido: descartada
+            n_termo, n_tema = _nota(p_termo, p_tema, tags)
+            if n_termo >= minimo:
+                nota = n_termo * 2 + n_tema
+                if PESSOAS.search(tags) and not PESSOAS.search(termo):
+                    nota -= 6  # o termo pede um objeto/cena, mas a foto mostra gente posando
+                candidatos.append((nota, url, tags))
+        if len(candidatos) >= 3:
             break
-        except urllib.error.HTTPError as e:
-            msg = e.read().decode(errors="ignore")[:300]
-            if e.code == 429:
-                if tentativa == 3:
-                    raise CotaEsgotada(msg)
-                espera = 30 * (tentativa + 1)
-                print(f"  limite de uso (429), aguardando {espera}s...")
-                time.sleep(espera)
+    candidatos.sort(key=lambda c: -c[0])
+    return [(url, tags) for _, url, tags in candidatos]
+
+
+# ---------------------------------------------------------------------------------------------
+# BIBLIOTECA PRÓPRIA: assets/imagens/<categoria>/<palavras-em-ingles-separadas-por-hifen>.jpg
+# Ex.: assets/imagens/postura/spine-side-view-posture.jpg. O robô procura aqui ANTES dos bancos online.
+# ---------------------------------------------------------------------------------------------
+# Chance de a cena usar uma ilustração da biblioteca (0 a 1). O resto das cenas usa fotos dos bancos online.
+# Mude pela variável IMG_LOCAL_PROB no workflow, se quiser (1 = só ilustrações, 0 = só fotos).
+PROB_LOCAL = float(os.getenv("IMG_LOCAL_PROB") or 0.6)
+PASTA_LOCAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "imagens")
+EXT = (".jpg", ".jpeg", ".png", ".webp")
+
+
+def _locais(termo, tema, usadas):
+    """Imagens da biblioteca própria cujo NOME bate com o termo da cena (palavras em inglês)."""
+    p_termo, p_tema = _palavras(termo), _palavras(tema)
+    if not p_termo or not os.path.isdir(PASTA_LOCAL):
+        return []
+    minimo = max(1, (len(p_termo) + 1) // 2)
+    achadas = []
+    for raiz, _, arquivos in os.walk(PASTA_LOCAL):
+        for nome in arquivos:
+            if not nome.lower().endswith(EXT):
                 continue
-            if e.code >= 500:
-                time.sleep(10)
+            caminho = os.path.join(raiz, nome)
+            if caminho in usadas:
                 continue
-            print(f"  erro HTTP {e.code}: {msg}")
-            return None
-        except Exception as e:  # rede, timeout...
-            print(f"  falha de rede: {e}")
-            time.sleep(10)
-    if not dados:
-        return None
+            texto = re.sub(r"[^a-z]+", " ", nome.rsplit(".", 1)[0].lower())
+            n_termo, n_tema = _nota(p_termo, p_tema, texto)
+            if n_termo >= minimo:
+                achadas.append((n_termo * 2 + n_tema, random.random(), caminho))
+    achadas.sort(key=lambda a: (-a[0], a[1]))  # melhor nota primeiro; empate sorteia, para variar
+    return [c for _, _, c in achadas]
+
+
+def _preparar_local(origem, destino):
+    """Corta no formato vertical 1080x1920 (centro da imagem), qualquer que seja o tamanho original."""
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", origem,
+           "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920",
+           "-frames:v", "1", "-q:v", "2", destino]
     try:
-        partes = dados["candidates"][0]["content"]["parts"]
-    except (KeyError, IndexError):
-        print(f"  sem imagem na resposta: {str(dados)[:200]}")
-        return None
-    for p in partes:
-        inline = p.get("inlineData") or p.get("inline_data")
-        if inline and inline.get("data"):
-            return base64.b64decode(inline["data"])
-    print("  resposta sem imagem (possível bloqueio de segurança)")
-    return None
+        subprocess.run(cmd, check=True, timeout=60)
+    except (subprocess.SubprocessError, OSError):
+        return False
+    return os.path.exists(destino) and os.path.getsize(destino) > 5_000
 
 
-def salvar_imagem(bruto, base):
-    """Converte para JPEG (leve) se o Pillow existir; senão salva como veio."""
-    try:
-        from PIL import Image
-        img = Image.open(io.BytesIO(bruto)).convert("RGB")
-        destino = PASTA / f"{base}.jpg"
-        img.save(destino, "JPEG", quality=88, optimize=True)
-    except ImportError:
-        destino = PASTA / f"{base}.png"
-        destino.write_bytes(bruto)
-    return destino.name
+def baixar_imagens(termos, pasta, tema=""):
+    """Devolve uma lista com uma imagem por cena, na ordem (mesmo tamanho de `termos`)."""
+    shutil.rmtree(pasta, ignore_errors=True)
+    os.makedirs(pasta, exist_ok=True)
+    tema = (tema or "").strip()
+    usadas = set()
+    por_cena = []
 
-
-def main():
-    if not API_KEY:
-        print("ERRO: defina GEMINI_API_KEY.")
-        sys.exit(1)
-    PASTA.mkdir(exist_ok=True)
-    indice = carregar_indice()
-    feitos = {i["arquivo"].rsplit(".", 1)[0] for i in indice}
-
-    novos = 0
-    try:
-        for v in range(VARIACOES):  # primeiro todas as variações 1, depois as 2...
-            for tid, pt, en, desc, palavras in TEMAS:
-                base = f"{tid}_{v + 1}"
-                if base in feitos or any(PASTA.glob(f"{base}.*")):
+    for n, termo in enumerate(termos):
+        caminho = os.path.join(pasta, f"cena_{n:02d}.jpg")
+        achou = None
+        tentativas = []
+        if termo and not IMAGEM_PROIBIDA.search(termo) and not ANIMAIS.search(termo):  # termo proibido nunca é buscado
+            tentativas.append(termo)
+        if tema:
+            tentativas.append(tema)  # plano B: o assunto central do vídeo
+        for t in tentativas:
+            for local in (_locais(t, tema, usadas)[:3] if random.random() < PROB_LOCAL else []):  # biblioteca própria
+                if _preparar_local(local, caminho):
+                    usadas.add(local)
+                    achou = (t, "biblioteca própria: " + os.path.basename(local))
+                    break
+            if achou:
+                break
+            for url, tags in _escolher(t, tema, usadas)[:4]:
+                if IMAGEM_PROIBIDA.search(tags):
                     continue
-                if novos >= LIMITE:
-                    raise StopIteration
-                print(f"[{novos + 1}/{LIMITE}] {pt} (variação {v + 1})")
-                prompt = ESTILO.format(desc=desc, angulo=ANGULOS[v % len(ANGULOS)])
-                bruto = gerar_imagem(prompt)
-                if bruto:
-                    nome = salvar_imagem(bruto, base)
-                    indice.append({
-                        "arquivo": nome, "tema_id": tid, "nome_pt": pt,
-                        "nome_en": en, "palavras": palavras, "variacao": v + 1,
-                    })
-                    salvar_indice(indice)  # salva a cada imagem: nada se perde
-                    novos += 1
-                time.sleep(PAUSA)
-    except StopIteration:
-        print("Limite da execução atingido.")
-    except CotaEsgotada as e:
-        print(f"Cota da API esgotada, parando por hoje. Rode de novo depois. ({e})")
+                if _baixar(url, caminho):
+                    usadas.add(url)
+                    achou = (t, tags)
+                    break
+            if achou:
+                break
+        por_cena.append(caminho if achou else None)
+        if achou:
+            print(f"   🖼️ cena {n + 1}: '{achou[0]}' → tags: {achou[1][:70]}")
+        else:
+            print(f"   ⚠️ cena {n + 1}: nenhuma foto fiel para '{termo}'")
 
-    total = len(TEMAS) * VARIACOES
-    print(f"Concluído: {novos} novas imagens. Banco: {len(indice)} de {total} previstas.")
-
-
-if __name__ == "__main__":
-    main()
+    # Cena sem foto repete a imagem vizinha, para a ordem das cenas não se perder
+    if not any(por_cena):
+        raise RuntimeError("Nenhuma imagem encontrada (confira PEXELS_KEY / PIXABAY_KEY)")
+    for i in range(len(por_cena)):
+        if por_cena[i] is None:
+            anterior = next((por_cena[j] for j in range(i - 1, -1, -1) if por_cena[j]), None)
+            seguinte = next((por_cena[j] for j in range(i + 1, len(por_cena)) if por_cena[j]), None)
+            por_cena[i] = anterior or seguinte
+    print(f"✅ {len(por_cena)} cenas com imagem")
+    return por_cena
