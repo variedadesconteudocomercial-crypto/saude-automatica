@@ -180,7 +180,7 @@ def gerar_imagem(prompt):
     }
     cabecalhos = {"Content-Type": "application/json", "x-goog-api-key": API_KEY}
     dados = None
-    for tentativa in range(3):
+    for tentativa in range(4):
         req = urllib.request.Request(url, data=json.dumps(corpo).encode(), headers=cabecalhos)
         try:
             with urllib.request.urlopen(req, timeout=120) as r:
@@ -189,9 +189,9 @@ def gerar_imagem(prompt):
         except urllib.error.HTTPError as e:
             msg = e.read().decode(errors="ignore")[:300]
             if e.code == 429:
-                if tentativa == 2:
+                if tentativa == 3:
                     raise CotaEsgotada(msg)
-                espera = 20 * (tentativa + 1)
+                espera = 30 * (tentativa + 1)
                 print(f"  limite de uso (429), aguardando {espera}s...")
                 time.sleep(espera)
                 continue
