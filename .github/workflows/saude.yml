@@ -1,1 +1,107 @@
 
+name: Saúde Automática
+
+on:
+  schedule:
+    - cron: "0 12 * * *"   # 09h de Brasília
+    - cron: "0 22 * * *"   # 19h de Brasília
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: "Publicar no YouTube? (false = só gera os vídeos para você conferir)"
+        type: choice
+        options: ["false", "true"]
+        default: "false"
+      tema:
+        description: "Tema específico (deixe vazio para usar o próximo da lista)"
+        type: string
+        required: false
+        default: ""
+      idiomas:
+        description: "Idiomas a gerar"
+        type: choice
+        options: ["pt,en", "pt", "en"]
+        default: "pt,en"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: saude-automatica
+  cancel-in-progress: false
+
+jobs:
+  gerar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar FFmpeg e fontes
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+
+      - name: Completar o banco de imagens 3D (10 por execução até ficar completo)
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          IMAGEM_MODELO: ${{ vars.IMAGEM_MODELO }}
+          LIMITE: "10"
+          VARIACOES: "2"
+        run: |
+          pip install pillow
+          python scripts/gerar_banco_imagens.py
+
+      - name: Gerar (e publicar) os vídeos
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODELO: ${{ vars.GEMINI_MODELO }}
+          PEXELS_KEY: ${{ secrets.PEXELS_KEY }}
+          PIXABAY_KEY: ${{ secrets.PIXABAY_KEY }}
+          # Canal em português
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          # Canal em inglês (CLIENT_ID/SECRET podem ficar vazios: usa os do PT)
+          YT_EN_CLIENT_ID: ${{ secrets.YT_EN_CLIENT_ID }}
+          YT_EN_CLIENT_SECRET: ${{ secrets.YT_EN_CLIENT_SECRET }}
+          YT_EN_REFRESH_TOKEN: ${{ secrets.YT_EN_REFRESH_TOKEN }}
+          VOZ_TTS: ${{ vars.VOZ_TTS }}
+          VOZ_TTS_EN: ${{ vars.VOZ_TTS_EN }}
+          IDIOMAS: ${{ inputs.idiomas || vars.IDIOMAS || 'pt,en' }}
+          PUBLICAR: ${{ github.event_name == 'schedule' && 'true' || inputs.publicar }}
+          TEMA_MANUAL: ${{ inputs.tema }}
+        run: python scripts/main.py
+
+      - name: Guardar os vídeos para conferir
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-${{ github.run_number }}
+          path: |
+            saida/pt/video.mp4
+            saida/pt/roteiro.json
+            saida/pt/legenda.srt
+            saida/en/video.mp4
+            saida/en/roteiro.json
+            saida/en/legenda.srt
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Salvar progresso no repositório
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          for f in estado.json historico.csv assets/imagens; do
+            if [ -e "$f" ]; then git add "$f"; fi
+          done
+          git diff --cached --quiet || git commit -m "progresso: $(date -u +%F_%H%M)"
+          git pull --rebase
+          git push
