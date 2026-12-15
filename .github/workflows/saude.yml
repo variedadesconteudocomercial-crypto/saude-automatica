@@ -46,6 +46,17 @@ jobs:
       - name: Instalar dependências
         run: pip install -r requirements.txt
 
+      - name: Completar o banco de imagens 3D (10 por execução até ficar completo)
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          IMAGEM_MODELO: ${{ vars.IMAGEM_MODELO }}
+          LIMITE: "10"
+          VARIACOES: "2"
+        run: |
+          pip install pillow
+          python scripts/gerar_banco_imagens.py
+
       - name: Gerar (e publicar) os vídeos
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -87,6 +98,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add estado.json historico.csv 2>/dev/null || true
+          for f in estado.json historico.csv banco_imagens; do
+            if [ -e "$f" ]; then git add "$f"; fi
+          done
           git diff --cached --quiet || git commit -m "progresso: $(date -u +%F_%H%M)"
+          git pull --rebase
           git push
