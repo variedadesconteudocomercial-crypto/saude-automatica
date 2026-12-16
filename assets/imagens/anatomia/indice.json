@@ -1077,5 +1077,35 @@
       "osteoporosis"
     ],
     "variacao": 2
+  },
+  {
+    "arquivo": "mitochondria-mitochondrion-cell-organelle-folded-inner-membranes-microscopic-scientific-render-energia-energy-fatigue-anatomy-v2.jpg",
+    "tema_id": "mitocondria",
+    "nome_pt": "Mitocôndria",
+    "nome_en": "Mitochondria",
+    "palavras": [
+      "mitocôndria",
+      "energia",
+      "cansaço",
+      "mitochondria",
+      "energy",
+      "fatigue"
+    ],
+    "variacao": 2
+  },
+  {
+    "arquivo": "throat-larynx-windpipe-vocal-cords-anatomical-medical-model-side-view-garganta-voz-voice-tonsils-v2.jpg",
+    "tema_id": "garganta",
+    "nome_pt": "Garganta e laringe",
+    "nome_en": "Throat and larynx",
+    "palavras": [
+      "garganta",
+      "voz",
+      "amígdalas",
+      "throat",
+      "voice",
+      "tonsils"
+    ],
+    "variacao": 2
   }
 ]
