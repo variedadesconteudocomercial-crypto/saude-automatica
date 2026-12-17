@@ -24,7 +24,7 @@ PESSOAS = re.compile(
 
 # Foto de moda, modelo posando, papel de parede ou estúdio: descartada quando o termo não pede isso
 MODA = re.compile(
-    r"\b(fashion|model|models|beauty|glamou?r|wallpaper|portrait|pose|posing|"
+    r"\b(fashion|model|models|beauty|glamou?r|wallpaper|pose|posing|"
     r"studio|isolated|white background)\b",
     re.I,
 )
