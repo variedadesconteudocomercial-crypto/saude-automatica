@@ -13,7 +13,7 @@ MODELO = (os.getenv("GEMINI_MODELO") or "gemini-3.5-flash-lite").strip()
 FORMATOS = [
     "Mito ou verdade: comece apresentando uma crença popular sobre o tema e explique o que a ciência diz.",
     "O que acontece no seu corpo: explique de forma curiosa o que acontece no corpo em relação ao tema.",
-    "3 hábitos simples: apresente 3 hábitos práticos e seguros ligados ao tema.",
+    "3 hábitos simples: abra com uma pergunta ou um fato curioso sobre o tema e só depois apresente 3 hábitos práticos e seguros.",
     "Você sabia: abra com um fato curioso e confiável sobre o tema e explique o porquê.",
     "Erro comum: mostre um erro comum que as pessoas cometem sobre o tema e como fazer melhor.",
 ]
@@ -82,6 +82,9 @@ REGRAS DE SEGURANÇA (obrigatórias):
 
 ESTILO:
 - A primeira frase é um gancho forte e curioso (até 12 palavras), sem "Olá" e sem "Neste vídeo".
+- O gancho NÃO repete o título nem apenas anuncia o tema: ele abre uma curiosidade com uma pergunta direta, um número ou um fato
+  surpreendente e específico. Proibido "incrível", "surpreendente", "de um jeito". Exemplos de bom gancho:
+  "Por que seu corpo muda em só dez minutos de caminhada?" / "Quase todo mundo faz isto errado ao beber água."
 - Linguagem simples, frases curtas, tom calmo e confiante.
 - Entre 110 e 140 palavras no total, somando todas as falas (cerca de 50 segundos falados).
 - Sem emojis, sem hashtags, sem markdown, sem símbolos de lista: escreva do jeito que se fala.
@@ -95,6 +98,9 @@ CENAS (o vídeo troca de imagem no momento em que cada fala começa):
   Ex. para hidratação: "glass water", "water bottle", "dry lips", "tired headache", "drinking water woman", "fruit watermelon".
 - "tema_imagem": de 2 a 3 palavras EM INGLÊS com o assunto visual central do tema (ex.: "drinking water").
 - Proibido termo abstrato ou genérico ("health", "body", "science", "lifestyle", "nature", "happy people").
+- Cada termo de imagem deve mostrar de forma LITERAL a ação ou o objeto da fala e, sempre que possível, conter uma palavra do
+  "tema_imagem" (ex.: tema "walking park" → "walking shoes", "walking park", "walking couple").
+  Evite parte do corpo sozinha ("legs", "lungs"), ações vagas ("deep breath", "open door") e objetos sem relação com o tema.
 
 REGRAS DAS IMAGENS (obrigatórias, para respeitar as políticas do YouTube):
 - Nada de urina, fezes, vômito, sangue, feridas, cicatrizes, espinhas, manchas na pele, agulhas, seringas, cirurgias ou hospitais.
@@ -208,6 +214,8 @@ def problemas(dados, idioma="pt", n_cenas=None):
         erros.append(f"{len(falas)} cenas")
     if n_cenas is not None and len(falas) != n_cenas:
         erros.append(f"{len(falas)} falas em inglês para {n_cenas} cenas")
+    if idioma == "pt" and re.search(r"incr[ií]vel|surpreendente|chocante|de um jeito", falas[0].lower()):
+        erros.append("gancho vago na primeira fala")
     palavras = len(dados["narracao"].split())
     if not 80 <= palavras <= 170:
         erros.append(f"narração com {palavras} palavras")
@@ -235,6 +243,8 @@ def gerar_roteiro(tema, categoria, indice):
         dados["tema_imagem"] = " ".join(str(dados.get("tema_imagem", "")).split())
         erros = problemas(dados, "pt")
         if not erros:
+            if dados["busca_imagens"] and dados["tema_imagem"]:
+                dados["busca_imagens"][-1] = dados["tema_imagem"]  # "siga o canal": imagem do assunto, não de objeto solto
             dados["titulo"] = dados["titulo"].strip()[:90]
             dados["formato"] = formato.split(":")[0]
             return dados
