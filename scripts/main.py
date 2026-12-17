@@ -34,6 +34,9 @@ RODAPE = {
         "treatment by a doctor, dietitian, psychologist or other health professional."
     ),
 }
+# Trava: execuções AGENDADAS que chegarem menos de TRAVA_HORAS depois do último vídeo são ignoradas
+TRAVA_HORAS = float(os.getenv("TRAVA_HORAS") or 8)
+
 FONTE = {"pt": "Fonte de referência", "en": "Reference source"}
 HASHTAGS = {"pt": "#saude #bemestar #shorts", "en": "#health #wellness #shorts"}
 
@@ -56,6 +59,25 @@ def ler_estado():
     return {"proximo": 0}
 
 
+def muito_cedo():
+    """True se o último registro do historico.csv tem menos de TRAVA_HORAS horas."""
+    if not os.path.exists("historico.csv"):
+        return False
+    with open("historico.csv", encoding="utf-8") as f:
+        linhas = list(csv.DictReader(f))
+    if not linhas:
+        return False
+    try:
+        ultimo = datetime.strptime(linhas[-1]["data_utc"], "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
+    except (KeyError, ValueError):
+        return False
+    horas = (datetime.now(timezone.utc) - ultimo).total_seconds() / 3600
+    if horas < TRAVA_HORAS:
+        print(f"⏸️ Trava: o último vídeo foi há {horas:.1f}h (mínimo {TRAVA_HORAS:g}h). Execução ignorada.")
+        return True
+    return False
+
+
 def salvar_progresso(estado, indice, tema, status, ids=None):
     ids = ids or {}
     estado["proximo"] = indice + 1
@@ -76,6 +98,8 @@ def main():
     estado = ler_estado()
     indice = estado["proximo"]
     tema_manual = (os.getenv("TEMA_MANUAL") or "").strip()
+    if os.getenv("GITHUB_EVENT_NAME") == "schedule" and publicar_agora and not tema_manual and muito_cedo():
+        return
     if tema_manual:
         # Tema digitado no "Run workflow": não mexe na fila da lista
         categoria, tema = "Saúde e bem-estar", tema_manual
