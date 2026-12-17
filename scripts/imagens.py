@@ -22,6 +22,13 @@ PESSOAS = re.compile(
     re.I,
 )
 
+# Foto de moda, modelo posando, papel de parede ou estúdio: descartada quando o termo não pede isso
+MODA = re.compile(
+    r"\b(fashion|model|models|beauty|glamou?r|wallpaper|portrait|pose|posing|"
+    r"studio|isolated|white background)\b",
+    re.I,
+)
+
 # Palavras que não dizem o que a foto mostra (não contam na nota nem vão para a busca)
 VAZIAS = {
     "a", "an", "the", "of", "with", "on", "in", "at", "into", "for", "and", "or", "to", "from", "by",
@@ -38,10 +45,24 @@ def _palavras(texto):
     return [w for w in re.findall(r"[a-z]+", (texto or "").lower()) if w not in VAZIAS and len(w) > 2]
 
 
+SUFIXOS = {"", "s", "es", "e", "ed", "d", "er", "ers", "ing", "ings", "y"}
+
+
+def _radical(palavra):
+    for suf in ("ing", "ed", "es", "s", "e"):
+        if palavra.endswith(suf) and len(palavra) - len(suf) >= 3:
+            return palavra[:-len(suf)]
+    return palavra
+
+
 def _bate(palavra, texto_tags):
-    """A palavra (ou sua raiz: 'drinking' → 'drink') aparece nas tags/descrição?"""
-    raiz = palavra[:5] if len(palavra) > 5 else palavra
-    return raiz in texto_tags
+    """A palavra aparece nas tags/descrição como PALAVRA INTEIRA (com sufixo simples)?
+    'walking' bate com 'walk', 'walking', 'walks'; 'active' NÃO bate com 'activity' nem 'inactive'."""
+    rad = _radical(palavra)
+    for tok in re.findall(r"[a-z]+", texto_tags):
+        if tok.startswith(rad) and tok[len(rad):] in SUFIXOS:
+            return True
+    return False
 
 
 def _nota(palavras_termo, palavras_tema, texto_tags):
@@ -150,8 +171,12 @@ def _escolher(termo, tema, usadas):
             vistos.add(url)
             if ANIMAIS.search(tags) or IMAGEM_PROIBIDA.search(tags):
                 continue  # foto com animal ou conteúdo proibido: descartada
+            if MODA.search(tags) and not MODA.search(termo):
+                continue  # foto de moda/estúdio: não mostra o assunto
             n_termo, n_tema = _nota(p_termo, p_tema, tags)
-            if n_termo >= minimo:
+            # além de bater com o termo, a foto precisa falar do assunto do vídeo (tema)
+            # ou mostrar o termo inteiro; senão entra qualquer foto que acerte uma palavra solta
+            if n_termo >= minimo and (n_tema >= 1 or n_termo == len(p_termo)):
                 nota = n_termo * 2 + n_tema
                 if PESSOAS.search(tags) and not PESSOAS.search(termo):
                     nota -= 6  # o termo pede um objeto/cena, mas a foto mostra gente posando
