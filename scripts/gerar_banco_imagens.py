@@ -288,14 +288,63 @@ a stethoscope | doctor heart checkup
 {p} looking at hands with wrinkled fingertips | fingers skin water
 {p} touching the cheek in front of a mirror | skin face
 """
+# Prompt separado para PESSOAS e para OBJETOS: falar de mãos ou personagem num objeto faz a IA
+# desenhar mãos soltas em volta dele, ou até um rosto.
 ESTILOS_CENA = {
-    "3d": ("Modern 3D cartoon render of {desc}. Friendly rounded shapes, soft studio lighting, bright cheerful "
-           "colors, correct anatomy, natural hands. A single centered subject shown entirely in the frame, with "
-           "empty space around it, on a smooth plain light mint background."),
-    "2d": ("Modern flat 2D vector illustration of {desc}. Clean simple shapes, bright friendly colors, correct "
-           "proportions, natural hands. A single centered subject shown entirely in the frame, with empty space "
-           "around it, on a smooth plain light cream background."),
+    ("3d", "pessoa"): ("Modern 3D cartoon render of {desc}. Friendly character with natural proportions, soft studio "
+                       "lighting, bright cheerful colors. One clear action, simple composition, smooth plain light "
+                       "mint background with empty space around."),
+    ("2d", "pessoa"): ("Modern flat 2D vector illustration of {desc}. Clean simple shapes, natural proportions, bright "
+                       "friendly colors. One clear action, simple composition, smooth plain light cream background "
+                       "with empty space around."),
+    ("3d", "objeto"): ("Realistic 3D product render of {desc}. Still life, the object alone resting on a smooth "
+                       "surface, soft studio lighting, bright fresh colors, high detail. Centered, fully visible, "
+                       "with empty space around, plain light mint background."),
+    ("2d", "objeto"): ("Modern flat 2D vector icon illustration of {desc}. Still life, the object alone, clean simple "
+                       "shapes, bright fresh colors, soft shadow. Centered, fully visible, with empty space around, "
+                       "plain light cream background."),
 }
+GENTE = re.compile(r"\b(woman|man|friends?|family|doctor writing)\b")
+
+# Imagens da primeira leva com defeito (borrão embaixo, mãos soltas, rosto em fruta): são apagadas uma única
+# vez e geradas de novo com os prompts corrigidos.
+REFAZER = """
+bowl-fresh-green-salad-healthy-food-vegetables-2d-v1
+clear-glass-water-drinking-hydration-cup-2d-v1
+older-man-wearing-sun-hat-under-bright-hot-summer-heat-2d-v1
+plate-rice-beans-salad-grilled-chicken-healthy-food-meal-lunch-2d-v1
+red-apple-fruit-healthy-snack-2d-v1
+reusable-water-bottle-drinking-hydration-sport-2d-v1
+young-man-drinking-glass-water-hydration-thirsty-2d-v1
+young-man-wiping-sweat-forehead-after-exercise-sweating-workout-tired-2d-v1
+young-woman-fanning-face-hot-day-heat-sweating-summer-2d-v1
+young-woman-filling-water-bottle-kitchen-tap-drinking-filtered-hydration-2d-v1
+bowl-fresh-green-salad-healthy-food-vegetables-3d-v1
+bowl-mixed-fresh-fruits-healthy-food-fruit-3d-v1
+bowl-vegetable-soup-food-hot-healthy-3d-v1
+fresh-coconut-straw-water-drinking-hydration-3d-v1
+older-man-fanning-face-hot-day-heat-sweating-summer-3d-v1
+older-woman-wearing-sun-hat-under-bright-hot-summer-heat-3d-v1
+plate-rice-beans-salad-grilled-chicken-healthy-food-meal-lunch-3d-v1
+reusable-water-bottle-drinking-hydration-sport-3d-v1
+slice-fresh-watermelon-fruit-hydration-summer-3d-v1
+young-woman-drinking-glass-water-hydration-thirsty-3d-v1
+young-woman-wiping-sweat-forehead-after-exercise-sweating-workout-tired-3d-v1
+""".split()
+
+
+def refazer_defeituosas():
+    marca = PASTA.parent / "cenas_versao.txt"
+    if marca.exists():
+        return
+    apagadas = 0
+    for nome in REFAZER:
+        arq = PASTA.parent / ("cenas-3d" if "-3d-" in nome else "cenas-2d") / f"{nome}.jpg"
+        if arq.exists():
+            arq.unlink()
+            apagadas += 1
+    marca.write_text("2\n", encoding="utf-8")
+    print(f"Imagens com defeito apagadas para refazer: {apagadas}")
 
 
 def lista_cenas():
@@ -305,6 +354,7 @@ def lista_cenas():
         for i, linha in enumerate(linhas):
             desc, _, extras = (p.strip() for p in linha.partition("|"))
             for e, estilo in enumerate(("3d", "2d")):
+                tipo = "pessoa" if "{p}" in desc or GENTE.search(desc) else "objeto"
                 pessoa = PESSOAS_CENA[(i + 2 * v + e) % 4]
                 texto = desc.replace("{p}", ("an " if pessoa[0] == "o" else "a ") + pessoa)
                 palavras = []
@@ -312,7 +362,7 @@ def lista_cenas():
                     if len(w) > 2 and w not in PARADAS and w not in palavras:
                         palavras.append(w)
                 nome = "-".join(palavras) + f"-{estilo}-v{v + 1}"
-                yield f"cena:{nome}", PASTA.parent / f"cenas-{estilo}", nome, ESTILOS_CENA[estilo].format(desc=texto)
+                yield f"cena:{nome}", PASTA.parent / f"cenas-{estilo}", nome, ESTILOS_CENA[estilo, tipo].format(desc=texto)
 
 
 def gerar_cenas(novos, falhas):
@@ -474,21 +524,39 @@ def gerar_imagem(prompt):
     return gerar_imagem_gemini(prompt)
 
 
-def para_vertical(img):
-    """Imagem quadrada -> 1080x1920: o quadrado fica inteiro no meio e o fundo escuro
-    continua para cima e para baixo (o vídeo é vertical)."""
+def _borda_lisa(quadrado, y):
+    """True se a linha da borda é só fundo (dá para continuar); False se a figura encosta nela."""
+    from PIL import ImageStat
+    faixa = quadrado.crop((0, y, quadrado.width, y + 6)).resize((60, 1))
+    return max(ImageStat.Stat(faixa).stddev) < 9
+
+
+def _continuar(quadrado, y, altura):
     from PIL import Image, ImageFilter
+    faixa = quadrado.crop((0, y, quadrado.width, y + 6)).resize((quadrado.width, altura), Image.BICUBIC)
+    return faixa.filter(ImageFilter.GaussianBlur(30))
+
+
+def para_vertical(img):
+    """Imagem quadrada -> 1080x1920, sem esticar o que encosta na borda:
+    - fundo liso em cima e embaixo: o quadrado fica inteiro no meio e o fundo continua
+    - figura cortada embaixo (pessoa da cintura para cima): aproxima e encosta a figura na base do vídeo
+    - figura encostando em cima: preenche a tela toda"""
+    from PIL import Image
     largura, altura = 1080, 1920
-    quadrado = img.resize((largura, largura))
-    faixa = (altura - largura) // 2
-    topo = quadrado.crop((0, 0, largura, 6)).resize((largura, faixa), Image.BICUBIC)
-    base = quadrado.crop((0, largura - 6, largura, largura)).resize((largura, faixa), Image.BICUBIC)
-    topo = topo.filter(ImageFilter.GaussianBlur(30))
-    base = base.filter(ImageFilter.GaussianBlur(30))
+    base = img.resize((largura, largura), Image.LANCZOS)
+    topo_liso, fundo_liso = _borda_lisa(base, 0), _borda_lisa(base, largura - 6)
+    lado = largura if topo_liso and fundo_liso else 1440 if topo_liso else altura
+    quadrado = img.resize((lado, lado), Image.LANCZOS)
+    x = (lado - largura) // 2
+    quadrado = quadrado.crop((x, 0, x + largura, lado))
+    y = (altura - lado) // 2 if lado == largura else altura - lado
     tela = Image.new("RGB", (largura, altura))
-    tela.paste(topo, (0, 0))
-    tela.paste(quadrado, (0, faixa))
-    tela.paste(base, (0, faixa + largura))
+    if y:
+        tela.paste(_continuar(quadrado, 0, y), (0, 0))
+    tela.paste(quadrado, (0, y))
+    if y + lado < altura:
+        tela.paste(_continuar(quadrado, lado - 6, altura - y - lado), (0, y + lado))
     return tela
 
 
@@ -517,6 +585,7 @@ def main():
         print("ERRO: defina CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN (grátis) ou GEMINI_API_KEY.")
         sys.exit(1)
     PASTA.mkdir(parents=True, exist_ok=True)
+    refazer_defeituosas()
     indice = carregar_indice()
     falhas = carregar_falhas()
     feitos = {(i["tema_id"], i["variacao"]) for i in indice if (PASTA / i["arquivo"]).exists()}
