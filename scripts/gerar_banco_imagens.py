@@ -152,6 +152,188 @@ TEMAS = [
 ]
 
 
+# ---------------------------------------------------------------------------------------------
+# CENAS DO DIA A DIA em 2D e 3D: assets/imagens/cenas-2d e assets/imagens/cenas-3d
+# Uma por linha, em inglês: "descrição | palavras extras". {p} vira mulher, homem etc. (muda a cada variação).
+# Para aumentar o banco, basta acrescentar linhas aqui.
+# ---------------------------------------------------------------------------------------------
+PESSOAS_CENA = ["young woman", "young man", "older woman", "older man"]
+CENAS = """
+{p} drinking a glass of water | hydration thirsty
+a clear glass of water | drinking hydration cup
+a reusable water bottle | drinking hydration sport
+{p} filling a water bottle at a kitchen tap | drinking filtered hydration
+a water pitcher with lemon slices | drinking hydration jug
+a cup of hot tea with steam | drinking mug herbal
+a cup of coffee on a saucer | drinking mug caffeine
+{p} drinking coffee at a table | cup mug morning
+a slice of fresh watermelon | fruit hydration summer
+a fresh coconut with a straw | water drinking hydration
+{p} wearing a sun hat under a bright sun | hot summer heat
+{p} fanning the face on a hot day | heat sweating summer
+{p} wiping sweat from the forehead after exercise | sweating workout tired
+a bowl of vegetable soup | food hot healthy
+a plate with rice, beans, salad and grilled chicken | healthy food meal lunch
+a bowl of fresh green salad | healthy food vegetables
+a basket of colorful vegetables | healthy food fresh
+a bowl of mixed fresh fruits | healthy food fruit
+a bunch of ripe bananas | fruit healthy snack
+a red apple | fruit healthy snack
+an orange cut in half | fruit citrus vitamin
+a bowl of oatmeal with berries | breakfast healthy fiber
+slices of whole grain bread | breakfast fiber food
+a bowl of mixed nuts | healthy snack food
+a bowl of beans | food fiber healthy
+boiled eggs on a plate | breakfast protein food
+a grilled fish fillet with vegetables | healthy food protein dinner
+a glass of milk and a piece of cheese | calcium dairy food
+a bowl of yogurt with fruit | breakfast healthy snack
+a salt shaker on a table | sodium kitchen food
+a bowl of sugar cubes | sweet food
+a chocolate bar broken into pieces | sweet snack food
+{p} eating a healthy meal at a table | food lunch dinner
+{p} eating an apple | fruit snack healthy
+{p} chewing food slowly | eating meal
+{p} cooking vegetables in a kitchen | healthy food cutting
+{p} washing vegetables in a kitchen sink | clean food water
+{p} choosing fruits at a market | shopping food grocery
+{p} reading a food label | package shopping grocery
+a lunch box with healthy food | meal work snack
+an open refrigerator full of vegetables | kitchen food fridge
+{p} holding the belly with a hungry expression | stomach hunger
+{p} sleeping peacefully in a bed | sleep night bedroom
+{p} yawning | sleepy tired
+{p} stretching in bed in the morning | waking sunlight
+{p} lying awake in bed at night | insomnia sleep
+{p} using a phone in bed at night | screen light smartphone
+a cozy dark bedroom with moonlight | sleep night bed
+a pillow on a neat bed | sleep neck bedroom
+an alarm clock on a bedside table | morning sleep time
+{p} taking a short nap on a sofa | sleep rest
+{p} opening curtains to morning sunlight | window waking
+{p} reading a book in bed with a warm lamp | night relax sleep
+{p} dreaming, with soft clouds above the head | sleep dream
+{p} sitting with straight posture at a desk | back chair office
+{p} slouching at a desk with a computer | bad posture back office
+an ergonomic office chair | posture desk back
+{p} looking down at a smartphone | neck phone posture
+{p} rubbing a stiff neck | neck pain tension
+{p} touching the lower back | back pain posture
+{p} touching a shoulder | shoulder pain tension
+{p} lifting a box with bent knees | lifting back posture
+{p} carrying a backpack on both shoulders | bag posture
+{p} carrying a heavy shoulder bag | shoulder posture
+{p} standing with good posture | straight back
+{p} stretching the neck | neck stretch
+{p} stretching at the office desk | break work stretch
+{p} driving a car with hands on the wheel | car seat driving
+an adjustable car seat | driving posture
+{p} working on a laptop at a table | computer work office
+{p} resting tired eyes away from a computer | eye screen
+{p} walking in a park | walk exercise trees
+{p} climbing stairs | stairs climb exercise steps
+{p} walking uphill on a path | walk climb exercise
+a pair of walking shoes | sneakers exercise
+{p} jogging in a park | running exercise
+{p} riding a bicycle | bike cycling exercise
+{p} swimming in a pool | swim exercise water
+{p} doing squats at home | exercise workout legs
+{p} doing a plank on a mat | exercise workout core
+{p} lifting light dumbbells | exercise strength muscle workout
+{p} doing yoga on a mat | stretch exercise relax
+{p} stretching the legs before exercise | stretch warmup
+{p} dancing at home | exercise fun music
+{p} resting on a bench after a workout | exercise tired rest
+{p} checking a sports watch | heart rate exercise
+{p} gardening with potted plants | hobby outdoor
+two friends walking together | walk couple exercise
+a family playing in a park | children outdoor fun
+{p} breathing calmly with a hand on the chest | deep breath relax
+{p} meditating cross-legged | meditation calm relax
+{p} looking stressed at a messy desk | stress work anxiety
+{p} looking worried | stress anxiety nervous
+{p} smiling with relief | happy calm mood
+{p} laughing with friends | friends happy talking
+two friends talking on a sofa | conversation support friends
+{p} hugging a friend | hug support friends
+{p} listening to music with headphones | relax music hobby
+{p} painting on a canvas | hobby art
+{p} writing in a notebook | journal gratitude planning
+{p} turning off a smartphone | phone screen break
+{p} sitting under a tree | nature relax park
+{p} concentrating on a puzzle | brain focus memory
+{p} trying to remember something | memory brain thinking
+{p} washing hands with soap | hands clean hygiene water
+a bar of soap with bubbles | hands clean hygiene
+{p} brushing teeth | toothbrush teeth dental
+a toothbrush with toothpaste | teeth dental brushing
+{p} using dental floss | teeth dental gums
+{p} applying sunscreen on the face | sun skin protection
+a bottle of sunscreen and sunglasses | sun skin protection
+{p} wearing sunglasses | sun eye protection
+{p} sneezing into the elbow | cold flu cough
+{p} using a tissue | cold allergy nose sneeze
+{p} talking with a friendly doctor | medical consultation checkup
+{p} having blood pressure measured | pressure doctor checkup
+a doctor writing on a clipboard | medical checkup consultation
+a stethoscope | doctor heart checkup
+{p} fastening a seat belt | car safety driving
+{p} opening a window to fresh air | ventilation home
+{p} cleaning a kitchen counter | clean home hygiene
+{p} with goosebumps on the arm in the cold | cold skin shiver
+{p} wearing a warm coat and scarf | cold winter
+{p} rubbing the eyes | eye tired itchy
+{p} listening with a hand near the ear | hearing ear sound
+{p} holding the forehead | headache head tension
+{p} looking at hands with wrinkled fingertips | fingers skin water
+{p} touching the cheek in front of a mirror | skin face
+"""
+ESTILOS_CENA = {
+    "3d": ("Modern 3D cartoon render of {desc}. Friendly rounded shapes, soft studio lighting, bright cheerful "
+           "colors, correct anatomy, natural hands. A single centered subject shown entirely in the frame, with "
+           "empty space around it, on a smooth plain light mint background."),
+    "2d": ("Modern flat 2D vector illustration of {desc}. Clean simple shapes, bright friendly colors, correct "
+           "proportions, natural hands. A single centered subject shown entirely in the frame, with empty space "
+           "around it, on a smooth plain light cream background."),
+}
+
+
+def lista_cenas():
+    """(chave, pasta, nome do arquivo, prompt): primeiro a variação 1 de todas as cenas, depois a 2..."""
+    linhas = [l.strip() for l in CENAS.splitlines() if l.strip()]
+    for v in range(VARIACOES):
+        for i, linha in enumerate(linhas):
+            desc, _, extras = (p.strip() for p in linha.partition("|"))
+            for e, estilo in enumerate(("3d", "2d")):
+                pessoa = PESSOAS_CENA[(i + 2 * v + e) % 4]
+                texto = desc.replace("{p}", ("an " if pessoa[0] == "o" else "a ") + pessoa)
+                palavras = []
+                for w in re.findall(r"[a-z]+", f"{texto} {extras}".lower()):
+                    if len(w) > 2 and w not in PARADAS and w not in palavras:
+                        palavras.append(w)
+                nome = "-".join(palavras) + f"-{estilo}-v{v + 1}"
+                yield f"cena:{nome}", PASTA.parent / f"cenas-{estilo}", nome, ESTILOS_CENA[estilo].format(desc=texto)
+
+
+def gerar_cenas(novos, falhas):
+    """Completa as cenas até o LIMITE da execução. Retoma de onde parou (o arquivo existir = já feita)."""
+    for chave, pasta, nome, prompt in lista_cenas():
+        if any((pasta / f"{nome}{ext}").exists() for ext in (".jpg", ".png")) or falhas.get(chave, 0) >= MAX_FALHAS:
+            continue
+        if novos[0] >= LIMITE:
+            raise StopIteration
+        print(f"[{novos[0] + 1}/{LIMITE}] {nome}")
+        pasta.mkdir(parents=True, exist_ok=True)
+        bruto = gerar_imagem(prompt)
+        if bruto:
+            salvar_imagem(bruto, nome, pasta)
+            novos[0] += 1
+        else:
+            falhas[chave] = falhas.get(chave, 0) + 1
+            salvar_falhas(falhas)
+        time.sleep(PAUSA)
+
+
 PARADAS = {"the", "with", "and", "of", "in", "on", "a", "an", "human", "showing", "between", "from"}
 
 
@@ -310,17 +492,18 @@ def para_vertical(img):
     return tela
 
 
-def salvar_imagem(bruto, base):
+def salvar_imagem(bruto, base, pasta=None):
     """Converte para JPEG vertical (leve) se o Pillow existir; senão salva como veio."""
+    pasta = pasta or PASTA
     try:
         from PIL import Image
         img = Image.open(io.BytesIO(bruto)).convert("RGB")
         if abs(img.width / img.height - 1) < 0.1:  # quadrada (FLUX): monta o formato vertical
             img = para_vertical(img)
-        destino = PASTA / f"{base}.jpg"
+        destino = pasta / f"{base}.jpg"
         img.save(destino, "JPEG", quality=88, optimize=True)
     except ImportError:
-        destino = PASTA / f"{base}.png"
+        destino = pasta / f"{base}.png"
         destino.write_bytes(bruto)
     return destino.name
 
@@ -365,6 +548,11 @@ def main():
                     falhas[f"{tid}_{v + 1}"] = falhas.get(f"{tid}_{v + 1}", 0) + 1
                     salvar_falhas(falhas)
                 time.sleep(PAUSA)
+        contador = [novos]
+        try:
+            gerar_cenas(contador, falhas)
+        finally:
+            novos = contador[0]
     except StopIteration:
         print("Limite da execução atingido.")
     except CotaEsgotada as e:
@@ -374,7 +562,10 @@ def main():
     if puladas:
         print(f"Imagens recusadas pela API e puladas: {puladas}")
     total = len(TEMAS) * VARIACOES
-    print(f"Concluído: {novos} novas imagens. Banco: {len(indice)} de {total} previstas.")
+    cenas = list(lista_cenas())
+    prontas = sum((p / f"{n}.jpg").exists() or (p / f"{n}.png").exists() for _, p, n, _ in cenas)
+    print(f"Concluído: {novos} novas imagens. Anatomia: {len(indice)} de {total}. "
+          f"Cenas 2D e 3D: {prontas} de {len(cenas)}.")
 
 
 if __name__ == "__main__":
