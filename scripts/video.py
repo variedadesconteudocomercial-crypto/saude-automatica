@@ -1,5 +1,6 @@
-# video.py — monta o Short vertical 1080x1920: várias imagens com zoom lento, legenda grande,
+# video.py — monta o Short vertical 1080x1920: vídeos de fundo em movimento, legenda grande,
 # aviso fixo no topo e música de fundo opcional
+import os
 import subprocess
 
 FPS = 30
@@ -34,18 +35,49 @@ def _duracoes(inicios, n, total):
     return duracoes
 
 
-def montar_video(imagens, audio, legenda, aviso_txt, saida, musica=None, inicios=None, marca=None):
-    """`inicios`: segundo em que cada fala começa; cada imagem entra junto com a sua fala.
+def _segmentos(clipes, duracoes):
+    """[(arquivo, duração)]: a cena com 2 vídeos troca no meio, se cada metade tiver pelo menos 2,5 s."""
+    saida = []
+    for lista, d in zip(clipes, duracoes):
+        usar = lista if d >= 2.5 * len(lista) else lista[:1]
+        saida += [(c, d / len(usar)) for c in usar]
+    return saida
+
+
+def _preparar(origem, destino, inicio, dur, i):
+    """Corta em 1080x1920 com zoom lento (entra nos pares, sai nos ímpares), como no Curiosidades."""
+    z = f"1+0.06*t/{dur:.2f}" if i % 2 == 0 else f"1.06-0.06*t/{dur:.2f}"
+    subprocess.run([
+        "ffmpeg", "-y", "-loglevel", "error", "-stream_loop", "-1", "-ss", f"{inicio:.2f}", "-i", origem,
+        "-t", f"{dur:.3f}", "-an", "-vf",
+        f"fps={FPS},scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
+        f"scale=w='trunc(1080*max(1,{z})/2+0.5)*2':h='trunc(1920*max(1,{z})/2+0.5)*2':eval=frame,crop=1080:1920,"
+        "eq=contrast=1.05:saturation=1.03,setsar=1,format=yuv420p",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", destino,
+    ], check=True)
+
+
+def montar_video(clipes, audio, legenda, aviso_txt, saida, musica=None, inicios=None, marca=None):
+    """`clipes`: para cada cena, a lista de vídeos dela. `inicios`: segundo em que cada fala começa.
     `marca`: logo do canal (PNG/WebP com transparência), fixa no canto superior direito."""
     total = duracao(audio) + 0.6
-    duracoes = _duracoes(inicios, len(imagens), total)
+    segmentos = _segmentos(clipes, _duracoes(inicios, len(clipes), total))
+    pasta = os.path.dirname(saida) or "."
+    trechos, vezes = [], {}
+    for i, (origem, dur) in enumerate(segmentos):
+        # vídeo repetido começa de outro ponto, para não parecer o mesmo
+        repetido = vezes.get(origem, 0)
+        vezes[origem] = repetido + 1
+        inicio = min(repetido * 5.0, max(duracao(origem) - 1.0, 0.0)) if repetido else 0.0
+        trecho = os.path.join(pasta, f"trecho_{i:02d}.mp4")
+        _preparar(origem, trecho, inicio, dur, i)
+        trechos.append(trecho)
+    lista = os.path.join(pasta, "trechos.txt")
+    with open(lista, "w", encoding="utf-8") as f:
+        f.writelines(f"file '{os.path.basename(t)}'\n" for t in trechos)
 
-    cmd = ["ffmpeg", "-y", "-loglevel", "error"]
-    for img in imagens:
-        cmd += ["-i", img]
-    i_audio = len(imagens)
-    cmd += ["-i", audio]
-    proxima = i_audio + 1
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lista, "-i", audio]
+    i_audio, proxima = 1, 2
     if musica:
         cmd += ["-stream_loop", "-1", "-i", musica]
         i_musica = proxima
@@ -54,17 +86,8 @@ def montar_video(imagens, audio, legenda, aviso_txt, saida, musica=None, inicios
         cmd += ["-loop", "1", "-i", marca]
         i_marca = proxima
 
-    filtros = []
-    for i in range(len(imagens)):
-        por_imagem = duracoes[i]
-        quadros = int(por_imagem * FPS) + 1
-        filtros.append(
-            f"[{i}:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
-            f"zoompan=z='min(zoom+0.0006,1.10)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
-            f":d={quadros}:s=1080x1920:fps={FPS},trim=duration={por_imagem:.3f},setpts=PTS-STARTPTS[v{i}]"
-        )
-    juntar = "".join(f"[v{i}]" for i in range(len(imagens)))
-    filtros.append(f"{juntar}concat=n={len(imagens)}:v=1:a=0,format=yuv420p[base]")
+    # segura o último quadro, para o vídeo nunca acabar antes da voz
+    filtros = ["[0:v]setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=2[base]"]
     filtros.append(f"[base]subtitles=filename='{legenda}':force_style='{ESTILO_LEGENDA}'[leg]")
     filtros.append(
         f"[leg]drawtext=fontfile={FONTE}:textfile='{aviso_txt}':fontsize=30:fontcolor=white@0.9:"
@@ -90,4 +113,6 @@ def montar_video(imagens, audio, legenda, aviso_txt, saida, musica=None, inicios
         saida,
     ]
     subprocess.run(cmd, check=True)
+    for t in trechos + [lista]:
+        os.remove(t)
     print(f"✅ Vídeo pronto: {saida} ({total:.1f}s)")

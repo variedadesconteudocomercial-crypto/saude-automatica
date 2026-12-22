@@ -93,14 +93,15 @@ ESTILO:
 
 CENAS (o vídeo troca de imagem no momento em que cada fala começa):
 - Divida a narração em 6 a 8 cenas, na ordem. Cada cena tem uma "fala" (1 ou 2 frases, de 12 a 25 palavras) e uma "imagem".
-- "imagem": de 2 a 3 palavras EM INGLÊS, só substantivos e adjetivos concretos, que mostram exatamente o que aquela fala diz.
-  Use palavras que aparecem como etiqueta (tag) de foto em bancos de imagem, sem "person", "with", "of", "holding".
-  Ex. para hidratação: "glass water", "water bottle", "dry lips", "tired headache", "drinking water woman", "fruit watermelon".
-- "tema_imagem": de 2 a 3 palavras EM INGLÊS com o assunto visual central do tema (ex.: "drinking water").
-- Proibido termo abstrato ou genérico ("health", "body", "science", "lifestyle", "nature", "happy people").
-- Cada termo de imagem deve mostrar de forma LITERAL a ação ou o objeto da fala e, sempre que possível, conter uma palavra do
-  "tema_imagem" (ex.: tema "walking park" → "walking shoes", "walking park", "walking couple").
-  Evite parte do corpo sozinha ("legs", "lungs"), ações vagas ("deep breath", "open door") e objetos sem relação com o tema.
+- O fundo é feito de VÍDEOS reais de bancos gratuitos (Pixabay e Pexels), todos sobre UM assunto só, do começo ao fim.
+- "tema_imagem": esse assunto, em INGLÊS, com 1 palavra (no máximo 2). Tem de ser uma ação, comida, objeto ou lugar do dia a dia
+  que QUALQUER banco de vídeos tem de sobra. Ex.: "stairs", "eggs", "water", "sleeping", "sunscreen", "running", "office", "cooking".
+  Se o tema é algo de dentro do corpo ou raro de filmar, use a cena comum que o representa (dedos enrugados → "hands";
+  estômago roncando → "eating"; arrepio → "winter"; exames de rotina → "doctor").
+- "assunto_amplo": um assunto vizinho e ainda mais comum, em inglês, 1 palavra (ex.: "stairs" → "walking"; "eggs" → "breakfast").
+- "imagem": busca curta em INGLÊS (2 ou 3 palavras). TODAS contêm o "tema_imagem" e mostram ele de um jeito diferente
+  (ex.: "stairs climbing", "stairs running", "stairs feet", "stairs city", "stairs woman").
+- Nunca use busca sem o assunto, nem termo abstrato ("health", "body", "science", "lifestyle").
 
 REGRAS DAS IMAGENS (obrigatórias, para respeitar as políticas do YouTube):
 - Nada de urina, fezes, vômito, sangue, feridas, cicatrizes, espinhas, manchas na pele, agulhas, seringas, cirurgias ou hospitais.
@@ -112,7 +113,8 @@ REGRAS DAS IMAGENS (obrigatórias, para respeitar as políticas do YouTube):
 Responda SOMENTE com um JSON neste formato:
 {{
   "titulo": "até 70 caracteres, honesto, sem caixa alta exagerada",
-  "tema_imagem": "assunto visual central em inglês",
+  "tema_imagem": "assunto dos vídeos, em inglês, 1 palavra",
+  "assunto_amplo": "assunto vizinho mais comum, em inglês",
   "cenas": [
     {{"fala": "trecho da narração", "imagem": "termo em inglês que mostra essa fala"}}
   ],
@@ -241,6 +243,11 @@ def gerar_roteiro(tema, categoria, indice):
         dados["busca_imagens"] = [" ".join(str(c.get("imagem", "")).split()) for c in cenas]
         dados["narracao"] = " ".join(dados["falas"])
         dados["tema_imagem"] = " ".join(str(dados.get("tema_imagem", "")).split())
+        dados["assunto_amplo"] = " ".join(str(dados.get("assunto_amplo") or "").split())
+        # busca que esqueceu o assunto: coloca o assunto na frente
+        nucleo = dados["tema_imagem"].lower().split()
+        dados["busca_imagens"] = [t if not nucleo or any(w[:4] in t.lower() for w in nucleo) else f"{dados['tema_imagem']} {t}"
+                                  for t in dados["busca_imagens"]]
         erros = problemas(dados, "pt")
         if not erros:
             if dados["busca_imagens"] and dados["tema_imagem"]:

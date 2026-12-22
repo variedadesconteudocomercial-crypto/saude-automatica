@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 
 from roteiro import gerar_roteiro, traduzir_roteiro
 from narracao import gerar_narracao
-from imagens import baixar_imagens
+from clipes import baixar_clipes
 from video import montar_video
 from youtube import publicar, credenciais_ok
 
@@ -129,8 +129,8 @@ def main():
         else:
             print("⏭️ [en] Versão em inglês pulada: não passou nas regras de segurança.")
 
-    # 3) Imagens: baixadas uma vez e usadas nos dois vídeos
-    imagens = baixar_imagens(roteiro_pt["busca_imagens"], f"{SAIDA}/imagens", roteiro_pt["tema_imagem"])
+    # 3) Vídeos de fundo (mesmo método do Curiosidades): baixados uma vez e usados nos dois idiomas
+    clipes = baixar_clipes(roteiro_pt, f"{SAIDA}/clipes", tema, categoria)
     musicas = glob.glob("assets/musica/*.mp3")
     musica = random.choice(musicas) if musicas else None
 
@@ -152,7 +152,7 @@ def main():
             f.write(AVISO[idioma])
         videos[idioma] = f"{pasta}/video.mp4"
         marca = next((m for m in glob.glob(f"assets/marca/{idioma}.*")), None)  # logo do canal, se existir
-        montar_video(imagens, f"{pasta}/audio.mp3", f"{pasta}/legenda.srt", f"{pasta}/aviso.txt",
+        montar_video(clipes, f"{pasta}/audio.mp3", f"{pasta}/legenda.srt", f"{pasta}/aviso.txt",
                      videos[idioma], musica, inicios=inicios, marca=marca)
 
     if not publicar_agora:
